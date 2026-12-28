@@ -380,29 +380,29 @@ export function makeMathRounds(age: AgeId): MathRound[] {
   return Array.from({ length: total }, (_, index) => makeMath(index, age))
 }
 
-export type HalfAnimal = { id: string; name: string; emoji: string; home: boolean }
+export type HalfAnimal = { id: string; name: string; target: string; home: boolean }
 
 const HALF_ANIMALS: HalfAnimal[] = [
-  { id: 'cow', name: 'корова', emoji: '🐄', home: true },
-  { id: 'dog', name: 'собака', emoji: '🐕', home: true },
-  { id: 'cat', name: 'кошка', emoji: '🐈', home: true },
-  { id: 'horse', name: 'лошадь', emoji: '🐎', home: true },
-  { id: 'pig', name: 'свинья', emoji: '🐖', home: true },
-  { id: 'sheep', name: 'овца', emoji: '🐑', home: true },
-  { id: 'goat', name: 'коза', emoji: '🐐', home: true },
-  { id: 'hen', name: 'курица', emoji: '🐓', home: true },
-  { id: 'duck', name: 'утка', emoji: '🦆', home: true },
-  { id: 'rabbit', name: 'кролик', emoji: '🐇', home: true },
-  { id: 'lion', name: 'лев', emoji: '🦁', home: false },
-  { id: 'elephant', name: 'слон', emoji: '🐘', home: false },
-  { id: 'giraffe', name: 'жираф', emoji: '🦒', home: false },
-  { id: 'zebra', name: 'зебра', emoji: '🦓', home: false },
-  { id: 'bear', name: 'медведь', emoji: '🐻', home: false },
-  { id: 'fox', name: 'лиса', emoji: '🦊', home: false },
-  { id: 'wolf', name: 'волк', emoji: '🐺', home: false },
-  { id: 'monkey', name: 'обезьяна', emoji: '🐵', home: false },
-  { id: 'tiger', name: 'тигр', emoji: '🐯', home: false },
-  { id: 'penguin', name: 'пингвин', emoji: '🐧', home: false },
+  { id: 'cow', name: 'Телёнок', target: 'телёнка', home: true },
+  { id: 'dog', name: 'Щенок', target: 'щенка', home: true },
+  { id: 'cat', name: 'Котёнок', target: 'котёнка', home: true },
+  { id: 'horse', name: 'Жеребёнок', target: 'жеребёнка', home: true },
+  { id: 'pig', name: 'Поросёнок', target: 'поросёнка', home: true },
+  { id: 'sheep', name: 'Овечка', target: 'овечку', home: true },
+  { id: 'goat', name: 'Козлёнок', target: 'козлёнка', home: true },
+  { id: 'hen', name: 'Курочка', target: 'курочку', home: true },
+  { id: 'duck', name: 'Утёнок', target: 'утёнка', home: true },
+  { id: 'rabbit', name: 'Кролик', target: 'кролика', home: true },
+  { id: 'lion', name: 'Львёнок', target: 'львёнка', home: false },
+  { id: 'elephant', name: 'Слонёнок', target: 'слонёнка', home: false },
+  { id: 'giraffe', name: 'Жираф', target: 'жирафа', home: false },
+  { id: 'zebra', name: 'Зебра', target: 'зебру', home: false },
+  { id: 'bear', name: 'Медвежонок', target: 'медвежонка', home: false },
+  { id: 'fox', name: 'Лисёнок', target: 'лисёнка', home: false },
+  { id: 'wolf', name: 'Волчонок', target: 'волчонка', home: false },
+  { id: 'monkey', name: 'Обезьянка', target: 'обезьянку', home: false },
+  { id: 'tiger', name: 'Тигрёнок', target: 'тигрёнка', home: false },
+  { id: 'penguin', name: 'Пингвинёнок', target: 'пингвинёнка', home: false },
 ]
 
 export type HalfRound = { animal: HalfAnimal; options: HalfAnimal[] }

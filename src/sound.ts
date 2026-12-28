@@ -77,7 +77,7 @@ export function playWin(): void {
   })
 }
 
-export function speak(text: string): boolean {
+export function speak(text: string, onFinish?: () => void): boolean {
   if (!sound || !text.trim()) return false
   const synth = window.speechSynthesis
   if (!synth) return false
@@ -86,6 +86,10 @@ export function speak(text: string): boolean {
     const utter = new SpeechSynthesisUtterance(text)
     utter.lang = 'ru-RU'
     utter.rate = 0.95
+    if (onFinish) {
+      utter.onend = onFinish
+      utter.onerror = onFinish
+    }
     const voice = synth.getVoices().find((item) => item.lang.toLowerCase().startsWith('ru'))
     if (voice) utter.voice = voice
     synth.speak(utter)
@@ -93,4 +97,60 @@ export function speak(text: string): boolean {
   } catch {
     return false
   }
+}
+
+// Use the context unlocked by the player's gesture, even when speech ends much later.
+export function playAnimalAnswer(id: string, name: string, onDone: () => void): () => void {
+  const controller = new AbortController()
+  const { signal } = controller
+  const ctx = context()
+  let source: AudioBufferSourceNode | undefined
+  let started = false
+  let timer: number
+  const clip = ctx && fetch(`${import.meta.env.BASE_URL}sounds/halves/${id}.wav`, { signal })
+    .then(response => response.arrayBuffer())
+    .then(bytes => ctx.decodeAudioData(bytes))
+    .catch(() => null)
+
+  function stop() {
+    if (signal.aborted) return
+    window.clearTimeout(timer)
+    controller.abort()
+    if (source) {
+      source.onended = null
+      source.stop()
+      source.disconnect()
+    }
+    window.speechSynthesis?.cancel()
+  }
+
+  function finish() {
+    if (signal.aborted) return
+    stop()
+    onDone()
+  }
+
+  async function playClip() {
+    if (started || signal.aborted || !sound) return
+    started = true
+    window.clearTimeout(timer)
+    // A stalled request or suspended audio context must not block the next round.
+    timer = window.setTimeout(finish, 4500)
+    const buffer = await clip
+    if (signal.aborted || !sound) return
+    if (!ctx || !buffer) return finish()
+    source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.connect(ctx.destination)
+    source.onended = finish
+    source.start(ctx.currentTime + 0.12)
+  }
+
+  // Some mobile speech engines never send an end event.
+  timer = window.setTimeout(() => {
+    window.speechSynthesis?.cancel()
+    void playClip()
+  }, 4000)
+  if (!speak(name, playClip)) void playClip()
+  return stop
 }

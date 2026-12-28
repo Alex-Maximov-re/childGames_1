@@ -111,7 +111,7 @@ export const games: GameInfo[] = [
   { id: 'colors', age: 'y12', emoji: '🎨', title: 'Цвета', blurb: 'Два больших кружка' },
   { id: 'voices', age: 'y12', emoji: '🐮', title: 'Кто говорит', blurb: 'Два звука знакомых животных' },
   { id: 'mole', age: 'y12', emoji: '🐹', title: 'Крот', blurb: 'Поймай крота, когда он высунется' },
-  { id: 'halves', age: 'y12', emoji: '🧩', title: 'Половинки', blurb: 'Перетащи вторую часть картинки' },
+  { id: 'halves', age: 'y12', emoji: '🧩', title: 'Половинки', blurb: 'Нажми на половинку или перетащи её' },
   { id: 'bubbles', age: 'y12', emoji: '🎈', title: 'Лопай шарики', blurb: 'Лопни шарики, пока они летят' },
   { id: 'ducks', age: 'y12', emoji: '🦆', title: 'Уточки', blurb: 'Посади зверюшку в тазик своего цвета' },
   { id: 'wipe', age: 'y12', emoji: '🧼', title: 'Стиралка', blurb: 'Сотри чёрное и найди зверя' },

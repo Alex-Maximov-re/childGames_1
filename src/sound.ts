@@ -99,15 +99,37 @@ export function speak(text: string, onFinish?: () => void): boolean {
   }
 }
 
+let drop: Promise<AudioBuffer> | undefined
+
+export async function playDrop() {
+  if (!sound) return
+  const ctx = context()
+  if (!ctx) return
+  try {
+    drop ??= fetch(`${import.meta.env.BASE_URL}sounds/paint/drop.wav`)
+      .then(response => response.arrayBuffer())
+      .then(bytes => ctx.decodeAudioData(bytes))
+    const buffer = await drop
+    if (!sound) return
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.connect(ctx.destination)
+    source.start()
+  } catch {
+    drop = undefined
+    playTap()
+  }
+}
+
 // Use the context unlocked by the player's gesture, even when speech ends much later.
-export function playAnimalAnswer(id: string, name: string, onDone: () => void): () => void {
+export function playAnimalAnswer(id: string, name: string, onDone?: () => void, pack = 'halves'): () => void {
   const controller = new AbortController()
   const { signal } = controller
   const ctx = context()
   let source: AudioBufferSourceNode | undefined
   let started = false
   let timer: number
-  const clip = ctx && fetch(`${import.meta.env.BASE_URL}sounds/halves/${id}.wav`, { signal })
+  const clip = ctx && fetch(`${import.meta.env.BASE_URL}sounds/${pack}/${id}.wav`, { signal })
     .then(response => response.arrayBuffer())
     .then(bytes => ctx.decodeAudioData(bytes))
     .catch(() => null)
@@ -127,7 +149,7 @@ export function playAnimalAnswer(id: string, name: string, onDone: () => void): 
   function finish() {
     if (signal.aborted) return
     stop()
-    onDone()
+    onDone?.()
   }
 
   async function playClip() {

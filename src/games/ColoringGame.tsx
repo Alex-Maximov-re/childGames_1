@@ -1,369 +1,319 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { playNote } from '../sound'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { progressKey } from '../catalog'
+import { usePlatform } from '../platform'
+import { useSave } from '../save'
+import { playAnimalAnswer, playDrop, playTap, playWin, speak, unlockAudio } from '../sound'
 import { cx } from '../text'
 import type { GameProps, StarScore } from '../types'
-import { Finish, Shell, useSpeak } from '../ui'
-import { PAINT_PICTURES } from './coloring-art'
+import { Shell, Stars, useSpeak } from '../ui'
+import { art, BLANK, COLORS, PICTURES, type PaintPicture } from './coloring-art'
+import { readAlbum, savePainting, type Album, type Painting } from './paint-album'
+import { PaintSheet, SIZE, type Point, type Tool } from './paint-sheet'
+import './coloring.css'
 
-const COLORS = [
-  { id: 'red', hex: '#FF4D4F', freq: 262 },
-  { id: 'orange', hex: '#FF8A1E', freq: 294 },
-  { id: 'yellow', hex: '#FFD000', freq: 330 },
-  { id: 'green', hex: '#22C55E', freq: 392 },
-  { id: 'cyan', hex: '#38BDF8', freq: 440 },
-  { id: 'blue', hex: '#2563EB', freq: 494 },
-  { id: 'purple', hex: '#8B5CF6', freq: 523 },
-  { id: 'pink', hex: '#F472B6', freq: 587 },
-] as const
+const TOOLS = {
+  fill: ['Заливка', 'M4 13 13 4l8 8-9 9H9l-5-5z M3 3l9 9 M5 13h15 M20 17q-4 5 0 5t0-5'],
+  brush: ['Кисть', 'M9 14 19 3q3-2 2 2L12 17z M9 14c-6-1-3 5-7 6 5 2 11 1 10-3'],
+  eraser: ['Ластик', 'M3 14 14 3q1-1 2 0l5 5q1 1 0 2L11 21H8l-5-5q-1-1 0-2 M8 9l8 8 M10 21h12'],
+} as const
 
-const COLOR_NAME: Record<(typeof COLORS)[number]['id'], string> = {
-  red: 'красный',
-  orange: 'оранжевый',
-  yellow: 'жёлтый',
-  green: 'зелёный',
-  cyan: 'голубой',
-  blue: 'синий',
-  purple: 'фиолетовый',
-  pink: 'розовый',
-}
-
-type PaintColor = (typeof COLORS)[number]
-
-function rgb(hex: string): { r: number; g: number; b: number } {
-  return {
-    r: Number.parseInt(hex.slice(1, 3), 16),
-    g: Number.parseInt(hex.slice(3, 5), 16),
-    b: Number.parseInt(hex.slice(5, 7), 16),
-  }
-}
-
-function paintCanvas(canvas: HTMLCanvasElement, color: string) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return
-  ctx.fillStyle = color
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-}
-
-function drawOutline(canvas: HTMLCanvasElement, paths: readonly string[]) {
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  const size = canvas.width
-  ctx.clearRect(0, 0, size, size)
-  ctx.save()
-  ctx.scale(size / 200, size / 200)
-  ctx.lineWidth = 9
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = '#2A2340'
-  for (const d of paths) ctx.stroke(new Path2D(d))
-  ctx.restore()
-}
-
-function wallMask(canvas: HTMLCanvasElement): Uint8Array {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  const size = canvas.width
-  const mask = new Uint8Array(size * size)
-  if (!ctx) return mask
-  const data = ctx.getImageData(0, 0, size, size).data
-  for (let pixel = 0, index = 3; pixel < mask.length; pixel += 1, index += 4) {
-    if (data[index] > 48) mask[pixel] = 1
-  }
-  return mask
-}
-
-function floodFill(
-  ctx: CanvasRenderingContext2D,
-  walls: Uint8Array,
-  startX: number,
-  startY: number,
-  color: { r: number; g: number; b: number },
-) {
-  const width = ctx.canvas.width
-  const height = ctx.canvas.height
-  const x = Math.floor(startX)
-  const y = Math.floor(startY)
-  if (x < 0 || y < 0 || x >= width || y >= height || walls[y * width + x]) return
-  const image = ctx.getImageData(0, 0, width, height)
-  const data = image.data
-  const origin = (y * width + x) * 4
-  const sr = data[origin]
-  const sg = data[origin + 1]
-  const sb = data[origin + 2]
-  if (Math.abs(sr - color.r) < 6 && Math.abs(sg - color.g) < 6 && Math.abs(sb - color.b) < 6) return
-
-  const matches = (px: number, py: number) => {
-    if (px < 0 || py < 0 || px >= width || py >= height || walls[py * width + px]) return false
-    const index = (py * width + px) * 4
-    return Math.abs(data[index] - sr) < 36 && Math.abs(data[index + 1] - sg) < 36 && Math.abs(data[index + 2] - sb) < 36
-  }
-
-  const seen = new Uint8Array(width * height)
-  const stack = [x, y]
-  while (stack.length > 0) {
-    const py = stack.pop() ?? 0
-    const px = stack.pop() ?? 0
-    if (!matches(px, py) || seen[py * width + px]) continue
-    let left = px
-    while (left > 0 && matches(left - 1, py) && !seen[py * width + left - 1]) left -= 1
-    let right = px
-    while (right + 1 < width && matches(right + 1, py) && !seen[py * width + right + 1]) right += 1
-    for (let ix = left; ix <= right; ix += 1) {
-      const cell = py * width + ix
-      seen[cell] = 1
-      const index = cell * 4
-      data[index] = color.r
-      data[index + 1] = color.g
-      data[index + 2] = color.b
-      data[index + 3] = 255
-      if (py > 0 && matches(ix, py - 1) && !seen[cell - width]) stack.push(ix, py - 1)
-      if (py + 1 < height && matches(ix, py + 1) && !seen[cell + width]) stack.push(ix, py + 1)
-    }
-  }
-  ctx.putImageData(image, 0, 0)
-}
-
-function brush(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, color: string, radius: number) {
-  ctx.strokeStyle = color
-  ctx.fillStyle = color
-  ctx.lineWidth = radius * 2
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.beginPath()
-  ctx.moveTo(x0, y0)
-  ctx.lineTo(x1, y1)
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.arc(x1, y1, radius, 0, Math.PI * 2)
-  ctx.fill()
-}
-
-function coverage(ctx: CanvasRenderingContext2D): number {
-  const { width, height } = ctx.canvas
-  const data = ctx.getImageData(0, 0, width, height).data
-  let colored = 0
-  let total = 0
-  for (let index = 0; index < data.length; index += 16) {
-    total += 1
-    if (data[index] < 248 || data[index + 1] < 248 || data[index + 2] < 248) colored += 1
-  }
-  return total === 0 ? 0 : colored / total
-}
-
-function starsFor(amount: number): StarScore {
-  if (amount >= 0.05) return 3
-  if (amount >= 0.012) return 2
-  return 1
-}
-
-export function ColoringGame({ age, onExit, onReplay, next }: GameProps) {
-  const [mode, setMode] = useState<'draw' | 'outline'>('outline')
-  const [index, setIndex] = useState(0)
-  const [color, setColor] = useState<PaintColor>(COLORS[2])
-  const [done, setDone] = useState(false)
-  const [stars, setStars] = useState<StarScore>(1)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const paintRef = useRef<HTMLCanvasElement>(null)
-  const lineRef = useRef<HTMLCanvasElement>(null)
-  const wallsRef = useRef<Uint8Array | null>(null)
-  const colorRef = useRef(color)
-  const modeRef = useRef(mode)
-  const drawing = useRef<{ x: number; y: number; moved: boolean } | null>(null)
-  const picture = PAINT_PICTURES[index] ?? PAINT_PICTURES[0]
-
-  colorRef.current = color
-  modeRef.current = mode
-  useSpeak(done ? '' : mode === 'outline' ? picture.name : 'Рисуй пальчиком')
-
+export function ColoringGame({ age, onExit, next }: GameProps) {
+  const [album, setAlbum] = useState<Album>()
+  const [page, setPage] = useState<PaintPicture>()
+  const [offline, setOffline] = useState(false)
+  const [color, setColor] = useState(0)
   useEffect(() => {
-    const stage = stageRef.current
-    const paint = paintRef.current
-    const line = lineRef.current
-    if (!stage || !paint || !line) return
-    const fit = () => {
-      const width = Math.max(1, Math.round(stage.clientWidth * Math.min(2, window.devicePixelRatio || 1)))
-      const key = `${mode}:${picture.id}:${width}`
-      if (paint.dataset.sheet === key) return
-      paint.dataset.sheet = key
-      paint.width = width
-      paint.height = width
-      line.width = width
-      line.height = width
-      paintCanvas(paint, '#ffffff')
-      if (mode === 'outline') {
-        drawOutline(line, picture.paths)
-        wallsRef.current = wallMask(line)
-      } else {
-        line.getContext('2d')?.clearRect(0, 0, width, width)
-        wallsRef.current = null
+    let active = true
+    readAlbum(age).then(data => {
+      if (active) setAlbum(data)
+    }).catch(() => {
+      if (active) {
+        setAlbum({})
+        setOffline(true)
       }
-    }
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(stage)
-    return () => observer.disconnect()
-  }, [picture, mode])
+    })
+    return () => { active = false }
+  }, [age])
 
-  function resetSheet() {
-    const paint = paintRef.current
-    const line = lineRef.current
-    if (!paint || !line) return
-    paintCanvas(paint, '#ffffff')
-    if (mode === 'outline') {
-      drawOutline(line, picture.paths)
-      wallsRef.current = wallMask(line)
-    }
+  function open(picture?: PaintPicture) {
+    setPage(picture)
+    window.scrollTo(0, 0)
   }
 
-  function pointOf(event: { clientX: number; clientY: number }): { x: number; y: number } | null {
-    const canvas = paintRef.current
-    if (!canvas) return null
-    const bounds = canvas.getBoundingClientRect()
-    return {
-      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width,
-      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height,
-    }
-  }
-
-  function onDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const point = pointOf(event)
-    if (!point) return
-    drawing.current = { ...point, moved: false }
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  function onMove(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const stroke = drawing.current
-    const point = pointOf(event)
-    const canvas = paintRef.current
-    if (!stroke || !point || !canvas) return
-    if (Math.hypot(point.x - stroke.x, point.y - stroke.y) < 4) return
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return
-    stroke.moved = true
-    brush(ctx, stroke.x, stroke.y, point.x, point.y, colorRef.current.hex, Math.max(10, canvas.width * 0.035))
-    stroke.x = point.x
-    stroke.y = point.y
-  }
-
-  function onUp(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const stroke = drawing.current
-    drawing.current = null
-    if (!stroke || stroke.moved || modeRef.current !== 'outline') {
-      if (stroke && !stroke.moved && modeRef.current === 'draw') {
-        const canvas = paintRef.current
-        const ctx = canvas?.getContext('2d', { willReadFrequently: true })
-        if (canvas && ctx) brush(ctx, stroke.x, stroke.y, stroke.x, stroke.y, colorRef.current.hex, Math.max(10, canvas.width * 0.035))
-      }
-      return
-    }
-    const canvas = paintRef.current
-    const walls = wallsRef.current
-    const ctx = canvas?.getContext('2d', { willReadFrequently: true })
-    if (!canvas || !walls || !ctx) return
-    const point = pointOf(event) ?? stroke
-    floodFill(ctx, walls, point.x, point.y, rgb(colorRef.current.hex))
-  }
-
-  function finish() {
-    const canvas = paintRef.current
-    const ctx = canvas?.getContext('2d', { willReadFrequently: true })
-    setStars(ctx ? starsFor(coverage(ctx)) : 1)
-    setDone(true)
+  function update(id: string, painting?: Painting) {
+    setAlbum(previous => {
+      const updated = { ...previous }
+      if (painting) updated[id] = painting
+      else delete updated[id]
+      return updated
+    })
+    void savePainting(age, id, painting).catch(() => setOffline(true))
   }
 
   return (
-    <Shell title="Раскраска" onExit={onExit} onRestart={done ? undefined : onReplay}>
-      {done ? (
-        <Finish
-          age={age}
-          gameId="paint"
-          stars={stars}
-          detail={stars === 3 ? 'Лист стал цветным' : 'Можно закрасить ещё больше'}
-          onReplay={onReplay}
-          onExit={onExit}
-          next={next}
-        />
+    <Shell title={page?.name ?? 'Раскраска'} onExit={page ? () => open() : onExit}>
+      {offline && <p role="status">Работы доступны только до выхода из раскраски. Сохрани рисунок в PNG.</p>}
+      {!album ? <p className="prompt">Открываем альбом…</p> : page ? (
+        <Editor key={page.id} picture={page} age={age} saved={album[page.id]} open={open}
+          save={painting => update(page.id, painting)} color={color} setColor={setColor} next={next} />
       ) : (
         <>
-          <div className="paint-modes">
-            <button type="button" className={cx('btn', mode === 'draw' && 'primary')} onClick={() => setMode('draw')}>
-              Рисовать
-            </button>
-            <button type="button" className={cx('btn', mode === 'outline' && 'primary')} onClick={() => setMode('outline')}>
-              Картинки
-            </button>
+          <div className="paint-album-top">
+            <h2>Что раскрасим?</h2>
+            <button type="button" className="btn primary" onClick={() => open(BLANK)}>✎ Рисовать</button>
           </div>
-          {mode === 'outline' && (
-            <div className="paint-pick">
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Предыдущая картинка"
-                onClick={() => setIndex((value) => (value + PAINT_PICTURES.length - 1) % PAINT_PICTURES.length)}
-              >
-                ←
+          <div className="paint-album">
+            {(album.blank ? [BLANK, ...PICTURES] : PICTURES).map(item => (
+              <button key={item.id} type="button" onClick={() => open(item)} className="paint-tile">
+                <span>
+                  {album[item.id] && <img alt="" src={album[item.id].png} />}
+                  {item !== BLANK && <img alt="" src={art(item.id)} />}
+                </span>
+                {item === BLANK ? 'Мой рисунок' : item.name}
+                {album[item.id]?.finished && <b aria-label="Готово">★</b>}
               </button>
-              <p className="prompt paint-name">{picture.name}</p>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Следующая картинка"
-                onClick={() => setIndex((value) => (value + 1) % PAINT_PICTURES.length)}
-              >
-                →
-              </button>
-            </div>
-          )}
-          <div className="paint-colors">
-            {COLORS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={cx('paint-color', color.id === item.id && 'on')}
-                style={{ background: item.hex }}
-                aria-label={COLOR_NAME[item.id]}
-                aria-pressed={color.id === item.id}
-                onClick={() => {
-                  setColor(item)
-                  playNote(item.freq, 0.12)
-                }}
-              />
             ))}
           </div>
-          <div className="paint-stage" ref={stageRef}>
-            <canvas ref={paintRef} className="paint-layer" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} />
-            <canvas ref={lineRef} className={cx('paint-layer paint-lines', mode !== 'outline' && 'gone')} aria-hidden="true" />
-          </div>
-          <div className="paint-actions">
-            <button type="button" className="btn" onClick={resetSheet}>
-              Стереть
-            </button>
-            <button type="button" className="btn primary" onClick={finish}>
-              Готово
-            </button>
-          </div>
-          {mode === 'outline' && (
-            <div className="paint-pics" aria-label="Контуры">
-              {PAINT_PICTURES.map((item, itemIndex) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={cx('paint-pic', itemIndex === index && 'on')}
-                  aria-label={item.name}
-                  aria-current={itemIndex === index ? 'true' : undefined}
-                  onClick={() => setIndex(itemIndex)}
-                >
-                  <svg viewBox="0 0 200 200" aria-hidden="true">
-                    {item.paths.map((d, pathIndex) => (
-                      <path key={pathIndex} d={d} fill="none" stroke="#2A2340" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-                    ))}
-                  </svg>
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </Shell>
+  )
+}
+
+type EditorProps = Pick<GameProps, 'age' | 'next'> & {
+  picture: PaintPicture
+  saved?: Painting
+  open: (picture?: PaintPicture) => void
+  save: (painting?: Painting) => void
+  color: number
+  setColor: (color: number) => void
+}
+
+function Editor({ picture, age, next, saved, save, open, color, setColor }: EditorProps) {
+  const free = picture === BLANK
+  const platform = usePlatform()
+  const young = age === 'y12'
+  const { record, save: settings } = useSave()
+  const view = useRef<HTMLCanvasElement>(null)
+  const [sheet, setSheet] = useState<PaintSheet>()
+  const [failed, setFailed] = useState(false)
+  const [tool, setTool] = useState<Tool>(free ? 'brush' : 'fill')
+  const [width, setWidth] = useState(48)
+  const [confirm, setConfirm] = useState(false)
+  const [result, setResult] = useState<{ png: string; stars: StarScore }>()
+  const pointer = useRef<{ id: number; zone: number; last: Point } | null>(null)
+  const initial = useRef(saved?.png)
+  const [canUndo, setCanUndo] = useState(false)
+  const [exportError, setExportError] = useState(false)
+  useSpeak(result ? '' : free ? 'Рисуй пальчиком' : picture.name)
+
+  useEffect(() => {
+    let active = true
+    let current: PaintSheet | undefined
+    PaintSheet.load(picture.id, young, initial.current).then(page => {
+      if (!active || !view.current) return
+      current = page
+      page.render(view.current)
+      setSheet(page)
+    }).catch(() => { if (active) setFailed(true) })
+    return () => {
+      active = false
+      current?.stop()
+    }
+  }, [picture, young])
+
+  useEffect(() => {
+    if (!result || !settings.sound) return
+    if (picture.sound) return playAnimalAnswer(picture.sound, picture.name, undefined, picture.pack)
+    playWin()
+  }, [result, settings.sound, picture])
+
+  function changePage(delta: number) {
+    const index = free ? 0 : (PICTURES.indexOf(picture) + delta + PICTURES.length) % PICTURES.length
+    open(PICTURES[index])
+  }
+
+  function commit(page: PaintSheet, finished = false) {
+    setCanUndo(page.canUndo)
+    const stars = page.score()
+    save(stars ? { png: page.paint.canvas.toDataURL(), finished } : undefined)
+    return stars
+  }
+
+  function point(event: PointerEvent<HTMLCanvasElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    return { x: (event.clientX - bounds.left) * SIZE / bounds.width, y: (event.clientY - bounds.top) * SIZE / bounds.height }
+  }
+
+  function begin(event: PointerEvent<HTMLCanvasElement>) {
+    if (!sheet || pointer.current || !event.isPrimary || event.button !== 0) return
+    const last = point(event)
+    const zone = sheet.zoneAt(last)
+    if (!zone) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    pointer.current = { id: event.pointerId, zone, last }
+    sheet.render(event.currentTarget)
+    if (tool !== 'fill') {
+      sheet.remember()
+      move(event)
+    }
+  }
+
+  function move(event: PointerEvent<HTMLCanvasElement>) {
+    const stroke = pointer.current
+    if (!sheet || stroke?.id !== event.pointerId || tool === 'fill') return
+    const to = point(event)
+    sheet.stroke(stroke.zone, stroke.last, to, COLORS[color][1], width, tool === 'eraser')
+    stroke.last = to
+    sheet.render(event.currentTarget)
+  }
+
+  function end(event: PointerEvent<HTMLCanvasElement>) {
+    const stroke = pointer.current
+    if (!sheet || stroke?.id !== event.pointerId) return
+    pointer.current = null
+    if (tool === 'fill') {
+      if (event.type !== 'pointerup') return
+      sheet.remember()
+      sheet.fill(stroke.zone, COLORS[color][1], stroke.last, event.currentTarget)
+      void playDrop()
+    }
+    commit(sheet)
+  }
+
+  function undo() {
+    if (!sheet || !view.current) return
+    sheet.undo()
+    sheet.render(view.current)
+    commit(sheet)
+    playTap()
+  }
+
+  function clear() {
+    if (!sheet || !view.current) return
+    sheet.remember()
+    sheet.paint.clearRect(0, 0, SIZE, SIZE)
+    sheet.render(view.current)
+    commit(sheet)
+    setResult(undefined)
+    setConfirm(false)
+  }
+
+  function finish() {
+    if (!sheet || !view.current) return
+    sheet.render(view.current)
+    const stars = commit(sheet, true)
+    if (!stars) return
+    if (settings.sound) unlockAudio()
+    record(progressKey(age, 'paint'), stars)
+    setResult({ stars, png: view.current.toDataURL() })
+  }
+
+  async function download() {
+    if (!result) return
+    const name = picture.name + '.png'
+    try {
+      if (platform !== 'web' && navigator.canShare) {
+        const blob = await (await fetch(result.png)).blob()
+        const file = new File([blob], name, { type: 'image/png' })
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] })
+          return
+        }
+      }
+      const link = document.createElement('a')
+      link.href = result.png
+      link.download = name
+      link.click()
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setExportError(true)
+    }
+  }
+
+  const tools: Tool[] = free ? ['brush', 'eraser'] : young ? [] : ['fill', 'brush', 'eraser']
+  if (failed) return <p role="alert">Не удалось открыть рисунок. Вернись в альбом и попробуй ещё раз.</p>
+  return (
+    <>
+      <div hidden={!!result}>
+        <div className="paint-nav">
+          {!free && <button className="icon-btn" aria-label="Предыдущая картинка" onClick={() => changePage(-1)}>‹</button>}
+          <button className="ghost" onClick={() => open()}>▦ Альбом</button>
+          <button className="ghost" onClick={() => free ? changePage(1) : open(BLANK)}>{free ? 'Картинки' : '✎ Рисовать'}</button>
+          {!free && <button className="icon-btn" aria-label="Следующая картинка" onClick={() => changePage(1)}>›</button>}
+        </div>
+        <div className={cx('paint-work', young && 'young', tools.length > 0 && 'tools')}>
+          <div className="paint-paper">
+            <canvas ref={view} width={SIZE} height={SIZE} aria-label={picture.name}
+              onPointerDown={begin} onPointerMove={move} onPointerUp={end}
+              onPointerCancel={end} onLostPointerCapture={end} />
+          </div>
+          <div className="paint-panel">
+            <div className="paint-colors" role="group" aria-label="Краски">
+              {COLORS.slice(0, young ? 8 : 12).map(([name, hex], index) => (
+                <button key={name} className="paint-color" style={{ backgroundColor: hex }}
+                  aria-label={name} aria-pressed={tool !== 'eraser' && color === index}
+                  onClick={() => {
+                    setColor(index)
+                    if (tool === 'eraser') setTool('brush')
+                    speak(name)
+                  }}>
+                  {tool !== 'eraser' && color === index && <span aria-hidden="true">✓</span>}
+                </button>
+              ))}
+            </div>
+            {tools.length > 0 && (
+              <div className="paint-tools">
+                {tools.map(id => (
+                  <button key={id} className="icon-btn" aria-label={TOOLS[id][0]} title={TOOLS[id][0]}
+                    aria-pressed={tool === id} onClick={() => setTool(id)}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"><path d={TOOLS[id][1]} /></svg>
+                  </button>
+                ))}
+                {tool !== 'fill' && !young && (
+                  <button className="icon-btn" aria-label={`Толщина кисти: ${width}. Изменить`}
+                    onClick={() => setWidth(width === 48 ? 88 : width === 88 ? 20 : 48)}>
+                    <i style={{ width: width / 4 + 3, backgroundColor: COLORS[color][1] }} />
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="paint-actions">
+              <button className="icon-btn" disabled={!canUndo} aria-label="Отменить" onClick={undo}>↶</button>
+              <button className="icon-btn" aria-label="Очистить лист" disabled={!saved} onClick={() => setConfirm(true)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                </svg>
+              </button>
+              <button className="btn primary" disabled={!sheet || !saved} onClick={finish}>Готово</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {result && (
+        <section className="paint-result">
+          <h2>Вот это красота!</h2>
+          <Stars value={result.stars} xl />
+          <img alt={picture.name} src={result.png} />
+          <div className="row-actions">
+            <button className="btn primary" onClick={() => changePage(1)}>Ещё картинка</button>
+            <button className="btn" onClick={download}>Сохранить PNG</button>
+            <button className="btn" onClick={() => open()}>В альбом</button>
+          </div>
+          {exportError && <p role="alert">Не удалось сохранить файл. Можно попробовать ещё раз.</p>}
+          <button className="ghost" onClick={() => setResult(undefined)}>Продолжить</button>
+          <button className="ghost" onClick={() => setConfirm(true)}>Начать заново</button>
+          {next && <button className="ghost" onClick={next.onGo}>Дальше · {next.title}</button>}
+        </section>
+      )}
+      {confirm && (
+        <dialog className="paint-dialog" ref={element => { if (element && !element.open) element.showModal() }}
+          onCancel={() => setConfirm(false)} aria-label="Очистить лист">
+          <h2>Стереть рисунок?</h2>
+          <button className="btn" onClick={() => setConfirm(false)}>Оставить</button>
+          <button className="btn primary" onClick={clear}>Стереть</button>
+        </dialog>
+      )}
+    </>
   )
 }

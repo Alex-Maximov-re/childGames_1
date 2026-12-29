@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.02842712 -2.32132034 5.34974747 3.93553391">
+  <g transform="translate(0 0) rotate(0) scale(0.7071067811865476)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-1.86-2.04Q-1.01-2.63-.93-2.01L-1.08-1.06Q-1.55-.61-1.74-1.22Z" stroke-linecap="round" stroke-linejoin="round" fill="#814131" stroke="#332643" stroke-width="0.06"/>
+    <circle cx="-2.39" cy="-1.62" r="0.16" fill="#332643" stroke="#fff5d5" stroke-width="0.0384"/>
+    <circle cx="-2.4268" cy="-1.6680000000000001" r="0.0464" fill="white" stroke="none" stroke-width="0.04"/>
+    <circle cx="-3.76" cy="-1.9" r="0.2" fill="#332643" stroke="none" stroke-width="0.04"/>
+    <path d="M-3.18-1.3Q-2.85-1.12-2.68-1.41" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.055"/>
+    <path d="M-2.89-1.35Q-2.72-1.02-2.59-1.17L-2.66-1.43Z" stroke-linecap="round" stroke-linejoin="round" fill="#ff96ab" stroke="none" stroke-width="0.055"/>
+    <path d="M-1.75-.13-.64-1.24" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#ff5261" stroke-width="0.17"/>
+    <circle cx="-1.32" cy="-0.5" r="0.18" fill="#ffd442" stroke="#332643" stroke-width="0.04"/>
+    <path d="M2.14-1.54 2.86-2.26" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#fff5d5" stroke-width="0.18"/>
+    <g transform="translate(0.55 0.28) rotate(0) scale(0.37)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 .83Q-1.42-.14-.68-.68Q-.35-.95 0-.48Q.35-.95.68-.68Q1.42-.14 0 .83Z" stroke-linecap="round" stroke-linejoin="round" fill="#ff5261" stroke="#fff5d5" stroke-width="0.11"/>
+    </g>
+  </g>
+</svg>

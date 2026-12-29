@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.73553391 -3.02842712 6.05685425 5.34974747">
+  <g transform="translate(0 0) rotate(0) scale(0.7071067811865476)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-4.11" cy="-3.18" r="0.16" fill="#332643" stroke="#fff5d5" stroke-width="0.0384"/>
+    <circle cx="-4.146800000000001" cy="-3.228" r="0.0464" fill="white" stroke="none" stroke-width="0.04"/>
+    <path d="M-4.8-3.12Q-4.17-3.17-3.98-2.31L-4.02-2.09-4.9-3Z" stroke-linecap="round" stroke-linejoin="round" fill="#fff5d5" stroke="none" stroke-width="0.055"/>
+    <circle cx="-4.53" cy="-2.91" r="0.083" fill="#332643" stroke="none" stroke-width="0.04"/>
+    <path d="M-3.58-2.54-3.13-1.6-2.28-.67" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.083"/>
+    <path d="M-3.71-2.07-3.31-1.37-3.21-1.81-2.74-1.14-2.77-1.69-2.18-.88-2.09-2Z" stroke-linecap="round" stroke-linejoin="round" fill="#863b28" stroke="none" stroke-width="0.055"/>
+    <path d="M-1.02-.88H1.02V-.06Q0 .76-1.02-.06Z" stroke-linecap="round" stroke-linejoin="round" fill="#a04731" stroke="#fff5d5" stroke-width="0.087"/>
+    <g transform="translate(0 -0.36) rotate(0) scale(0.34)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-1 .29-.34 .96-.29 .45.12 .59.83 0 .47-.59.83-.45.12-.96-.29-.29-.34Z" stroke-linecap="round" stroke-linejoin="round" fill="#ffd442" stroke="#fff5d5" stroke-width="0.105"/>
+    </g>
+    <path d="M-1.89 1.42l.48-.48M1.89 1.42l-.48-.48" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.18"/>
+  </g>
+</svg>

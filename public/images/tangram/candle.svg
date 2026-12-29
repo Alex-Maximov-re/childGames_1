@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.2 -2.61421356 2.4 5.81421356">
+  <path d="M1-2.25Q1.09-1.95 1.37-1.76Q1.58-1.47 1-1.14Q.38-1.5.72-1.83Z" stroke-linecap="round" stroke-linejoin="round" fill="#ffd442" stroke="none" stroke-width="0.055"/>
+  <path d="M1-1.81Q1.44-1.37 1-1.19Q.63-1.4 1-1.81Z" stroke-linecap="round" stroke-linejoin="round" fill="#fff5d5" stroke="none" stroke-width="0.055"/>
+  <path d="M1-.58V-1.29" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.08"/>
+  <path d="M.07.05H1.93V.42Q1.73.73 1.54.43V.91Q1.32 1.16 1.16.91V.49Q.92.71.71.46Q.42 1.05.07.55Z" stroke-linecap="round" stroke-linejoin="round" fill="#fff5d5" stroke="#df9f55" stroke-width="0.035"/>
+  <g transform="translate(1 1.79) rotate(0) scale(1.37)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+    <circle cx="-0.31645" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+    <circle cx="0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+    <circle cx="0.26354999999999995" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+    <path d="M-.19.14Q0 .39.19.14" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.065"/>
+    <circle cx="-0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+    <circle cx="0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+  </g>
+  <g transform="translate(0.44 2.52) rotate(0) scale(0.19)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0-1 .29-.34 .96-.29 .45.12 .59.83 0 .47-.59.83-.45.12-.96-.29-.29-.34Z" stroke-linecap="round" stroke-linejoin="round" fill="#ffd442" stroke="#fff5d5" stroke-width="0.105"/>
+  </g>
+  <g transform="translate(1.56 2.52) rotate(0) scale(0.19)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0-1 .29-.34 .96-.29 .45.12 .59.83 0 .47-.59.83-.45.12-.96-.29-.29-.34Z" stroke-linecap="round" stroke-linejoin="round" fill="#ffd442" stroke="#fff5d5" stroke-width="0.105"/>
+  </g>
+</svg>

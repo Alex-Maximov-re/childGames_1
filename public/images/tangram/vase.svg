@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.2 -2.2 2.4 5.4">
+  <g transform="translate(1 1.2) rotate(0) scale(0.69)" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0 0) rotate(0) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(60) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(120) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(180) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(240) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(300) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <circle cx="0" cy="0" r="0.39" fill="#ffd442" stroke="#332643" stroke-width="0.05"/>
+  </g>
+  <path d="M.1.23H1.9M.1 2.54H1.9M.12 2.29l.29-.18.3.18.3-.18.3.18.3-.18.27.18M.39-1.79H1.61" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#fff5d5" stroke-width="0.066"/>
+  <g transform="translate(1 -0.48) rotate(0) scale(0.26)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 .83Q-1.42-.14-.68-.68Q-.35-.95 0-.48Q.35-.95.68-.68Q1.42-.14 0 .83Z" stroke-linecap="round" stroke-linejoin="round" fill="#ff5261" stroke="#fff5d5" stroke-width="0.11"/>
+  </g>
+</svg>

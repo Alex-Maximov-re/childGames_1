@@ -7,13 +7,13 @@ export type Pose = { x: number; y: number; rot: number; flip: boolean }
 export const TAN_IDS: TanId[] = ['big1', 'big2', 'medium', 'small1', 'small2', 'square', 'para']
 
 export const TAN_COLOR: Record<TanId, string> = {
-  big1: '#FF5A5F',
-  big2: '#FF8A1E',
-  medium: '#FFD000',
-  small1: '#22C55E',
-  small2: '#38BDF8',
-  square: '#3B82F6',
-  para: '#A855F7',
+  big1: '#fc5353',
+  big2: '#ff9127',
+  medium: '#ffcf22',
+  small1: '#38bf7b',
+  small2: '#35bffa',
+  square: '#4174ec',
+  para: '#a65be9',
 }
 
 export const TAN_NAME: Record<TanId, string> = {
@@ -78,16 +78,6 @@ export type Figure = {
 /** A piece sticks when its middle is about this close to the right spot. */
 export const SNAP = 0.26
 
-function pts(values: number[]): Pt[] {
-  const out: Pt[] = []
-  for (let i = 0; i < values.length; i += 2) out.push({ x: values[i], y: values[i + 1] })
-  return out
-}
-
-function scale(poly: Pt[], factor: number): Pt[] {
-  return poly.map((p) => ({ x: p.x * factor, y: p.y * factor }))
-}
-
 export function centroid(poly: readonly Pt[]): Pt {
   let x = 0
   let y = 0
@@ -133,24 +123,7 @@ export function derivePose(id: TanId, world: readonly Pt[]): Pose | null {
   return null
 }
 
-function edgeLengths(poly: readonly Pt[]): number[] {
-  return poly.map((point, index) => {
-    const next = poly[(index + 1) % poly.length]
-    return Math.hypot(point.x - next.x, point.y - next.y)
-  })
-}
-
-function polyArea(poly: readonly Pt[]): number {
-  let sum = 0
-  for (let i = 0; i < poly.length; i += 1) {
-    const a = poly[i]
-    const b = poly[(i + 1) % poly.length]
-    sum += a.x * b.y - b.x * a.y
-  }
-  return Math.abs(sum) / 2
-}
-
-function pointInPoly(p: Pt, poly: readonly Pt[]): boolean {
+export function pointInPoly(p: Pt, poly: readonly Pt[]): boolean {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
     const a = poly[i]
@@ -161,7 +134,7 @@ function pointInPoly(p: Pt, poly: readonly Pt[]): boolean {
   return inside
 }
 
-function nearEdge(p: Pt, poly: readonly Pt[], eps: number): boolean {
+export function nearEdge(p: Pt, poly: readonly Pt[], eps: number): boolean {
   for (let i = 0; i < poly.length; i += 1) {
     const a = poly[i]
     const b = poly[(i + 1) % poly.length]
@@ -174,151 +147,291 @@ function nearEdge(p: Pt, poly: readonly Pt[], eps: number): boolean {
   return false
 }
 
-type RawKind = 'large' | 'medium' | 'small' | 'square' | 'para'
+// Each row gives the centre, clockwise angle and optional reflection, in TAN_IDS order.
+type Placement = [number, number, number, boolean?]
 
-function classify(poly: Pt[]): RawKind {
-  if (poly.length === 4) {
-    const sides = edgeLengths(poly).sort((a, b) => a - b)
-    const even = sides[3] - sides[0] < 0.12 * sides[0]
-    const diagonalA = Math.hypot(poly[0].x - poly[2].x, poly[0].y - poly[2].y)
-    const diagonalB = Math.hypot(poly[1].x - poly[3].x, poly[1].y - poly[3].y)
-    if (even && Math.abs(diagonalA - diagonalB) < 0.12 * diagonalA) return 'square'
-    return 'para'
-  }
-  const area = polyArea(poly)
-  const smallArea = polyArea(LOCAL.small1)
-  const ratio = area / smallArea
-  if (ratio < 1.5) return 'small'
-  if (ratio < 3) return 'medium'
-  return 'large'
+function figure(id: string, name: string, layout: [Placement, Placement, Placement, Placement, Placement, Placement, Placement]): Figure {
+  const poses = {} as Figure['poses']
+  const polys = {} as Figure['polys']
+  TAN_IDS.forEach((piece, index) => {
+    const [x, y, rot, flip = false] = layout[index]
+    poses[piece] = { x, y, rot, flip }
+    polys[piece] = place(piece, poses[piece])
+  })
+  return { id, name, poses, polys }
 }
 
-function byCentroid(a: Pt[], b: Pt[]): number {
-  const ca = centroid(a)
-  const cb = centroid(b)
-  return ca.x - cb.x || ca.y - cb.y
-}
-
-function assign(polys: Pt[][]): Record<TanId, Pt[]> {
-  const larges: Pt[][] = []
-  const smalls: Pt[][] = []
-  let medium: Pt[] | null = null
-  let square: Pt[] | null = null
-  let para: Pt[] | null = null
-  for (const poly of polys) {
-    const kind = classify(poly)
-    if (kind === 'large') larges.push(poly)
-    else if (kind === 'small') smalls.push(poly)
-    else if (kind === 'medium') medium = poly
-    else if (kind === 'square') square = poly
-    else para = poly
-  }
-  if (larges.length !== 2 || smalls.length !== 2 || !medium || !square || !para) {
-    throw new Error('tangram pieces do not match the seven tans')
-  }
-  larges.sort(byCentroid)
-  smalls.sort(byCentroid)
-  return {
-    big1: larges[0],
-    big2: larges[1],
-    medium,
-    small1: smalls[0],
-    small2: smalls[1],
-    square,
-    para,
-  }
-}
-
-function shift(polys: Record<TanId, Pt[]>, dx: number, dy: number): Record<TanId, Pt[]> {
-  const next = {} as Record<TanId, Pt[]>
-  for (const id of TAN_IDS) next[id] = polys[id].map((p) => ({ x: p.x + dx, y: p.y + dy }))
-  return next
-}
-
-function prepare(raw: Pt[][], scaleBy: number): { polys: Record<TanId, Pt[]>; poses: Record<TanId, Pose> } {
-  const scaled = raw.map((poly) => scale(poly, scaleBy))
-  let polys = assign(scaled)
-  let minX = Infinity
-  let minY = Infinity
-  for (const id of TAN_IDS) {
-    for (const point of polys[id]) {
-      minX = Math.min(minX, point.x)
-      minY = Math.min(minY, point.y)
-    }
-  }
-  polys = shift(polys, 0.35 - minX, 0.35 - minY)
-  const poses = {} as Record<TanId, Pose>
-  for (const id of TAN_IDS) {
-    const pose = derivePose(id, polys[id])
-    if (!pose) throw new Error(`piece ${id} is not a rigid tangram tan`)
-    poses[id] = pose
-  }
-  return { polys, poses }
-}
-
-function raw(values: number[]): Pt[] {
-  return pts(values)
-}
-
-const PIXEL = 1 / (100 * S)
-
-const SQUARE = prepare(
-  [
-    raw([0, 0, 0, 2.828427, 1.414214, 1.414214]),
-    raw([0, 2.828427, 2.828427, 2.828427, 1.414214, 1.414214]),
-    raw([1.414214, 0, 2.828427, 0, 2.828427, 1.414214]),
-    raw([0.707107, 0.707107, 2.12132, 0.707107, 1.414214, 1.414214]),
-    raw([2.828427, 1.414214, 2.828427, 2.828427, 2.12132, 2.12132]),
-    raw([1.414214, 1.414214, 2.12132, 0.707107, 2.828427, 1.414214, 2.12132, 2.12132]),
-    raw([0, 0, 1.414214, 0, 2.12132, 0.707107, 0.707107, 0.707107]),
-  ],
-  1,
-)
-
-const ROCKET = prepare(
-  [
-    raw([691, 601, 408, 601, 408, 319]),
-    raw([691, 601, 408, 319, 691, 319]),
-    raw([408, 319, 550, 177, 691, 319]),
-    raw([791, 501, 691, 601, 691, 401]),
-    raw([408, 403, 408, 603, 308, 503]),
-    raw([620, 743, 479, 743, 479, 601, 620, 601]),
-    raw([543, 943, 543, 743, 643, 843, 643, 1043]),
-  ],
-  PIXEL,
-)
-
-const SHIP = prepare(
-  [
-    raw([817, 251, 617, 451, 417, 251]),
-    raw([317, 351, 417, 251, 517, 351, 417, 451]),
-    raw([617, 451, 417, 451, 517, 351]),
-    raw([597, 151, 697, 251, 497, 251]),
-    raw([817, 451, 617, 451, 717, 351, 917, 351]),
-    raw([617, 451, 817, 451, 817, 651]),
-    raw([1117, 351, 717, 351, 917, 151]),
-  ],
-  PIXEL,
-)
-
-const SPACEMAN = prepare(
-  [
-    raw([-509.69543825171, 132.60804791749743, -792.538150726329, 132.60804791749746, -792.538150726329, -150.23466455712153]),
-    raw([-509.69543825170996, 132.6080479174974, -792.538150726329, -150.23466455712156, -509.69543825171, -150.23466455712162]),
-    raw([-758.7364660480775, -250.2346645571216, -658.7364660480775, -350.2346645571216, -558.7364660480775, -250.2346645571216, -658.7364660480775, -150.2346645571216]),
-    raw([-786.9117537356276, 332.60804791749746, -786.9117537356276, 132.60804791749746, -586.9117537356276, 132.60804791749743]),
-    raw([-509.69543825171, 274.0294041548069, -651.1167944890195, 415.4507603921164, -651.1167944890195, 274.0294041548069, -509.69543825171, 132.6080479174974]),
-    raw([-551.1390317802368, 315.4729976833337, -451.1390317802368, 415.4729976833337, -651.1390317802368, 415.4729976833337]),
-    raw([-786.9117537356276, 222.96536029209165, -786.9117537356276, 422.96536029209165, -886.9117537356276, 322.96536029209165]),
-  ],
-  PIXEL,
-)
-
-export const FIGURES: Array<Figure & { name: string }> = [
-  { id: 'square', name: 'Квадрат', ...SQUARE },
-  { id: 'rocket', name: 'Ракета', ...ROCKET },
-  { id: 'ship', name: 'Корабль', ...SHIP },
-  { id: 'pilot', name: 'Космонавт', ...SPACEMAN },
+export const FIGURES: Figure[] = [
+  figure('house', 'Домик', [
+    [1.333333333, -0.666666667, 180],
+    [2.666666667, -0.666666667, 270],
+    [1.333333333, 1, 135],
+    [1.666666667, 0.333333333, 90],
+    [2.666666667, 1.666666667, 180],
+    [2.5, 0.5, 0],
+    [2, 1.5, 135],
+  ]),
+  figure('cat', 'Котёнок', [
+    [0.471404521, 2.121320344, 135],
+    [1.414213562, 3.064129385, 45],
+    [-0.471404521, 3.064129385, 180],
+    [-0.011785113, -0.247487373, 135],
+    [0.931023929, -0.247487373, 315],
+    [0.459619408, 0.459619408, 45],
+    [2.474873734, 2.474873734, 90, true],
+  ]),
+  figure('rocket', 'Ракета', [
+    [0.666666667, 1.333333333, 270],
+    [1.333333333, 0.666666667, 90],
+    [1, -0.333333333, 45],
+    [-0.23570226, 1.292893219, 315],
+    [2.23570226, 1.292893219, 135],
+    [1, 2.5, 0],
+    [1, 4.060660172, 90, true],
+  ]),
+  figure('square', 'Квадрат', [
+    [0.471404521, 1.414213562, 135],
+    [1.414213562, 2.357022604, 45],
+    [2.357022604, 0.471404521, 90],
+    [1.414213562, 0.942809042, 225],
+    [2.592724864, 2.121320344, 315],
+    [2.121320344, 1.414213562, 45],
+    [1.060660172, 0.353553391, 0],
+  ]),
+  figure('triangle', 'Треугольник', [
+    [-1.414213562, -0.471404521, 45],
+    [1.414213562, -0.471404521, 45],
+    [-0.471404521, -1.885618083, 180],
+    [0.23570226, -2.121320344, 135],
+    [0, -0.471404521, 225],
+    [0.707106781, -1.414213562, 45],
+    [-0.353553391, -1.060660172, 0],
+  ]),
+  figure('rectangle', 'Прямоугольник', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [2.333333333, 1, 135],
+    [2.666666667, 0.333333333, 90],
+    [3.666666667, 1.666666667, 180],
+    [3.5, 0.5, 0],
+    [3, 1.5, 135],
+  ]),
+  figure('tree', 'Ёлочка', [
+    [0, -0.471404521, 45],
+    [0, -1.885618083, 45],
+    [0, -3.161760458, 45],
+    [-0.666666667, 1.666666667, 270],
+    [0.666666667, 1.333333333, 90],
+    [0, 0.5, 0],
+    [0, 1.5, 45, true],
+  ]),
+  figure('arrow', 'Стрелка', [
+    [0.666666667, -0.666666667, 270],
+    [0.666666667, 0.666666667, 0],
+    [-3, 0.166666667, 45],
+    [-3.666666667, -0.166666667, 0],
+    [-1.333333333, -0.166666667, 90],
+    [-0.5, 0, 0],
+    [-2, 0, 45, true],
+  ]),
+  figure('mushroom', 'Грибок', [
+    [-0.666666667, -0.666666667, 180],
+    [0.666666667, -0.666666667, 270],
+    [-0.5, 0.666666667, 45],
+    [-1.166666667, 0.333333333, 0],
+    [1.166666667, 0.333333333, 90],
+    [0, 1.5, 0],
+    [0.5, 0.5, 45, true],
+  ]),
+  figure('envelope', 'Конверт', [
+    [0.666666667, 1.333333333, 270],
+    [3.333333333, 1.333333333, 180],
+    [2, 1.333333333, 225],
+    [0.666666667, 0.333333333, 90],
+    [2.333333333, 0.333333333, 0],
+    [1.5, 0.5, 0],
+    [3, 0.5, 135],
+  ]),
+  figure('vase', 'Ваза', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [1, -1.666666667, 225],
+    [0.333333333, 2.666666667, 270],
+    [1.666666667, 2.333333333, 90],
+    [1, -0.5, 0],
+    [1, 2.5, 45, true],
+  ]),
+  figure('candle', 'Свечка', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [1, -0.333333333, 45],
+    [0.333333333, 2.666666667, 270],
+    [1.666666667, 2.333333333, 90],
+    [1, -1.707106781, 45],
+    [1, 2.5, 45, true],
+  ]),
+  figure('rabbit', 'Зайчик', [
+    [0.471404521, 2.121320344, 135],
+    [1.414213562, 3.064129385, 45],
+    [-0.471404521, 1.649915823, 180],
+    [-1.308147545, -0.341768278, 45],
+    [2.533799299, 2.298097039, 135],
+    [-0.601040764, 0.601040764, 45],
+    [-0.247487373, -1.166726189, 90],
+  ]),
+  figure('dog', 'Собачка', [
+    [0, -0.471404521, 45],
+    [0, 0.471404521, 225],
+    [-1.885618083, -0.942809042, 90],
+    [-1.178511302, 0.707106781, 135],
+    [1.178511302, 0.707106781, 315],
+    [-0.707106781, -1.414213562, 45],
+    [1.767766953, -1.060660172, 90],
+  ]),
+  figure('fish', 'Рыбка', [
+    [0, -0.471404521, 45],
+    [0, 0.471404521, 225],
+    [3.495093791, 0, 315],
+    [0.707106781, -1.178511302, 225],
+    [0.707106781, 1.178511302, 45],
+    [2.121320344, 0, 45],
+    [-1.060660172, -1.060660172, 0, true],
+  ]),
+  figure('duck', 'Уточка', [
+    [0, 0.471404521, 225],
+    [0.707106781, -0.471404521, 45],
+    [2.121320344, -0.666666667, 225],
+    [-2.121320344, -1.178511302, 225],
+    [-0.471404521, -0.707106781, 135],
+    [-1.414213562, -0.707106781, 45],
+    [1.060660172, 1.060660172, 0, true],
+  ]),
+  figure('swan', 'Лебедь', [
+    [0, 0.471404521, 225],
+    [0.707106781, -0.471404521, 45],
+    [2.121320344, -0.666666667, 225],
+    [-2.121320344, -3.299831646, 225],
+    [-1.649915823, -1.414213562, 315],
+    [-1.414213562, -2.828427125, 45],
+    [-1.060660172, -1.060660172, 90, true],
+  ]),
+  figure('bird', 'Птичка', [
+    [0, 0.471404521, 225],
+    [1.414213562, -0.471404521, 45],
+    [-0.471404521, -0.471404521, 180],
+    [-2.121320344, -1.178511302, 225],
+    [0, 1.885618083, 45],
+    [-1.414213562, -0.707106781, 45],
+    [1.767766953, 0.353553391, 0, true],
+  ]),
+  figure('fox', 'Лисичка', [
+    [0.666666667, 1.333333333, 270],
+    [3.333333333, 1.333333333, 180],
+    [0.45, -0.216666667, 225],
+    [-0.216666667, -0.883333333, 270],
+    [1.116666667, -0.883333333, 180],
+    [2, 1.292893219, 45],
+    [3.5, 0, 135, true],
+  ]),
+  figure('turtle', 'Черепаха', [
+    [-0.666666667, -0.666666667, 180],
+    [0.666666667, -0.666666667, 270],
+    [0, 0.333333333, 225],
+    [-1.333333333, 0.333333333, 90],
+    [1.333333333, 0.666666667, 270],
+    [-2.707106781, 0, 45],
+    [2, 0.5, 45, true],
+  ]),
+  figure('horse', 'Лошадка', [
+    [0, -0.471404521, 45],
+    [0, 0.471404521, 225],
+    [-1.885618083, -0.942809042, 90],
+    [-1.178511302, 0.707106781, 135],
+    [1.178511302, 0.707106781, 315],
+    [-2.828427125, -2.121320344, 45],
+    [1.767766953, 1.060660172, 90, true],
+  ]),
+  figure('ship', 'Кораблик', [
+    [-0.666666667, -0.666666667, 180],
+    [0.816666667, -0.666666667, 270],
+    [-0.5, 0.666666667, 45],
+    [-1.166666667, 0.333333333, 0],
+    [1.166666667, 0.333333333, 90],
+    [0.65, -2.5, 0],
+    [0.5, 0.5, 45, true],
+  ]),
+  figure('plane', 'Самолёт', [
+    [-0.666666667, -0.666666667, 180],
+    [-0.666666667, 1.666666667, 90],
+    [1.333333333, 0.5, 135],
+    [-2.333333333, -0.333333333, 180],
+    [-2.333333333, 1.333333333, 90],
+    [0.5, 0.5, 0],
+    [-1, 0.5, 45, true],
+  ]),
+  figure('car', 'Машинка', [
+    [0.666666667, 2.666666667, 0],
+    [1.333333333, 3.333333333, 180],
+    [4, 3.666666667, 45],
+    [0.8, 4.23570226, 225],
+    [3.75, 4.23570226, 225],
+    [2.5, 3.5, 0],
+    [3, 2.5, 45, true],
+  ]),
+  figure('heli', 'Вертолёт', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [2.333333333, 1, 135],
+    [0.166666667, -0.666666667, 90],
+    [1.833333333, -0.666666667, 0],
+    [1, -0.5, 0],
+    [-1, 0.5, 45, true],
+  ]),
+  figure('astro', 'Космонавт', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [0.278595479, 2.471404521, 90],
+    [-0.333333333, 0.333333333, 90],
+    [2.333333333, -0.033333333, 270],
+    [1, -0.5, 0],
+    [1.75, 3, 45],
+  ]),
+  figure('run', 'Бегущий человек', [
+    [0.471404521, 0, 135],
+    [-0.471404521, 1.414213562, 315],
+    [0.471404521, 1.885618083, 0],
+    [2.121320344, 0.23570226, 225],
+    [-0.707106781, -0.942809042, 45],
+    [0, -2.121320344, 45],
+    [-1.767766953, 2.474873734, 90],
+  ]),
+  figure('dance', 'Танцующий человек', [
+    [0, 0.471404521, 225],
+    [0, 2.357022604, 45],
+    [-0.471404521, 3.299831646, 90],
+    [-1.649915823, -0.707106781, 315],
+    [1.649915823, -0.707106781, 135],
+    [0, -0.707106781, 45],
+    [0.353553391, 3.889087297, 90],
+  ]),
+  figure('robot', 'Робот', [
+    [0.666666667, 0.666666667, 0],
+    [1.333333333, 1.333333333, 180],
+    [0.471404521, 2.471404521, 0],
+    [-0.333333333, 0.333333333, 90],
+    [2.333333333, 0.333333333, 0],
+    [1, -0.5, 0],
+    [1.5, 3, 135, true],
+  ]),
+  figure('dino', 'Динозавр', [
+    [0, -0.471404521, 45],
+    [0, 0.471404521, 225],
+    [0.942809042, -0.942809042, 90],
+    [-0.707106781, 1.178511302, 45],
+    [0.707106781, 1.178511302, 45],
+    [1.414213562, -2.121320344, 45],
+    [-1.767766953, -0.353553391, 0, true],
+  ]),
 ]
 
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number }
@@ -375,6 +488,6 @@ export function auditFigure(figure: Figure): string[] {
   return issues
 }
 
-export function pickFigure(rng: () => number = Math.random): Figure {
-  return FIGURES[Math.floor(rng() * FIGURES.length)]
+export function sameShape(a: TanId, b: TanId): boolean {
+  return a === b || (a.startsWith('big') && b.startsWith('big')) || (a.startsWith('small') && b.startsWith('small'))
 }

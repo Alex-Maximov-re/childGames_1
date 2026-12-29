@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.2 -0.2 3.22842712 3.22842712">
+  <g transform="translate(0 0) rotate(0) scale(0.7071067811865476)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0.18" y="0.18" width="3.64" height="3.64" rx="0.18" fill="none" stroke="#fff5d5" stroke-width="0.07"/>
+    <circle cx="0.36" cy="0.36" r="0.115" fill="#ffd442" stroke="none" stroke-width="0.04"/>
+    <circle cx="0.36" cy="3.64" r="0.115" fill="#ffd442" stroke="none" stroke-width="0.04"/>
+    <circle cx="3.64" cy="0.36" r="0.115" fill="#ffd442" stroke="none" stroke-width="0.04"/>
+    <circle cx="3.64" cy="3.64" r="0.115" fill="#ffd442" stroke="none" stroke-width="0.04"/>
+    <g transform="translate(2 2) rotate(0) scale(1.8)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="-0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+      <circle cx="-0.31645" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+      <circle cx="0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+      <circle cx="0.26354999999999995" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+      <path d="M-.19.14Q0 .39.19.14" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.065"/>
+      <circle cx="-0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+      <circle cx="0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+    </g>
+  </g>
+</svg>

@@ -1,232 +1,295 @@
-import { useRef, useState, type PointerEvent } from 'react'
-import { playNote } from '../sound'
+import { useId, useRef, useState, type PointerEvent } from 'react'
+import { progressKey } from '../catalog'
+import { useSave } from '../save'
+import { playNote, playWin } from '../sound'
 import type { GameProps, StarScore } from '../types'
-import { Finish, Shell } from '../ui'
+import { Shell, Stars } from '../ui'
 import {
-  TAN_COLOR,
-  TAN_IDS,
-  TAN_NAME,
-  boundsOf,
-  canSnap,
-  pickFigure,
-  place,
-  type Figure,
-  type Pose,
-  type Pt,
-  type TanId,
+  FIGURES, TAN_COLOR, TAN_IDS, TAN_NAME, boundsOf, nearEdge, orientationMatches,
+  place, pointInPoly, sameShape, type Figure, type Pose, type Pt, type TanId,
 } from './tangram'
+import './tangram.css'
 
-type Piece = Pose & { id: TanId; snapped: boolean }
+const modes = ['По цветам', 'С границами', 'Силуэт'] as const
+type Mode = typeof modes[number]
+type Move = { piece: TanId; slot: TanId }
+const tray: TanId[] = ['big1', 'square', 'small1', 'para', 'medium', 'small2', 'big2']
+const sample = TAN_IDS.map(piece => ({ piece, slot: piece }))
 
-function pointsOf(poly: readonly Pt[]): string {
-  return poly.map((point) => `${point.x},${point.y}`).join(' ')
+function points(poly: Pt[]) {
+  return poly.map(p => p.x + ',' + p.y).join(' ')
 }
 
-function shuffle<T>(items: readonly T[]): T[] {
-  const copy = [...items]
-  for (let index = copy.length - 1; index > 0; index -= 1) {
-    const swap = Math.floor(Math.random() * (index + 1))
-    const current = copy[index]
-    copy[index] = copy[swap]
-    copy[swap] = current
+function frame(polys: Pt[][], pad: number) {
+  const box = boundsOf(polys)
+  return {
+    x: box.minX - pad, y: box.minY - pad,
+    width: box.maxX - box.minX + 2 * pad, height: box.maxY - box.minY + 2 * pad,
   }
-  return copy
 }
 
-function scatter(figure: Figure): Piece[] {
-  const box = boundsOf(TAN_IDS.map((id) => figure.polys[id]))
-  const slots = [
-    { x: box.minX + 0.35, y: box.maxY + 1.85 },
-    { x: box.minX + 1.85, y: box.maxY + 1.85 },
-    { x: box.minX + 3.35, y: box.maxY + 1.85 },
-    { x: box.minX + 4.85, y: box.maxY + 1.85 },
-    { x: box.minX + 0.9, y: box.maxY + 3.45 },
-    { x: box.minX + 2.55, y: box.maxY + 3.45 },
-    { x: box.minX + 4.2, y: box.maxY + 3.45 },
-  ]
-  return shuffle(TAN_IDS).map((id, index) => ({
-    id,
-    x: slots[index].x,
-    y: slots[index].y,
-    rot: Math.floor(Math.random() * 8) * 45,
-    flip: id === 'para' && Math.random() < 0.5,
-    snapped: false,
-  }))
+function shade(hex: string, delta: number) {
+  return '#' + hex.slice(1).replace(/../g, channel =>
+    Math.min(255, Math.max(0, parseInt(channel, 16) + delta)).toString(16).padStart(2, '0'))
 }
 
-function starsFor(misses: number): StarScore {
-  if (misses <= 8) return 3
-  if (misses <= 18) return 2
-  return 1
+function tile(id: TanId, poly: Pt[], prefix: string) {
+  const key = prefix + id
+  const shape = points(poly)
+  return (
+    <g key={id} strokeLinejoin="round">
+      <linearGradient id={key} x2="35%" y2="100%">
+        <stop stopColor={shade(TAN_COLOR[id], 27)} />
+        <stop offset="1" stopColor={shade(TAN_COLOR[id], -7)} />
+      </linearGradient>
+      <polygon points={shape} transform="translate(0 .04)" fill={shade(TAN_COLOR[id], -55)} />
+      <polygon points={shape} fill={`url(#${key})`} stroke="#fff6e5" strokeWidth=".027" />
+    </g>
+  )
 }
 
-export function TangramGame({ age, onExit, onReplay, next }: GameProps) {
-  const [figure] = useState(pickFigure)
-  const [pieces, setPieces] = useState(() => scatter(figure))
-  const [selected, setSelected] = useState<TanId | null>(null)
+function Piece({ id, pose, scale }: { id: TanId; pose: Pose; scale?: number }) {
+  const prefix = useId()
+  const poly = place(id, pose)
+  const { x, y, width, height } = frame([poly], .09)
+  return (
+    <svg aria-hidden="true" viewBox={[x, y, width, height].join(' ')}
+      width={scale && width * scale} height={scale && height * scale}>
+      {tile(id, poly, prefix)}
+    </svg>
+  )
+}
+
+function Picture({ figure, moves, mode, highlight, finished, onPick }: {
+  figure: Figure; moves: Move[]; mode: Mode; highlight?: TanId; finished?: boolean
+  onPick?: (point: Pt) => void
+}) {
+  const prefix = useId()
+  const { x, y, width, height } = frame(Object.values(figure.polys), .2)
+  return (
+    <svg viewBox={[x, y, width, height].join(' ')} aria-label={figure.name} strokeLinejoin="round">
+      {TAN_IDS.map(slot => (
+        <polygon key={slot} points={points(figure.polys[slot])} transform="translate(0 -.035)" fill="#bd905a" />
+      ))}
+      {TAN_IDS.map(slot => {
+        const filled = moves.some(m => m.slot === slot)
+        const hint = highlight === slot
+        const color = mode === 'По цветам' ? shade(TAN_COLOR[slot], 66) : '#e2bb89'
+        const shape = points(figure.polys[slot])
+        return (
+          <g key={slot}>
+            <polygon points={shape} fill="#d7ad78" stroke="#d7ad78" strokeWidth=".018" />
+            {!filled && (hint || mode !== 'Силуэт') && (
+              <polygon points={shape} fill={hint ? '#fff4af' : color}
+                stroke={hint ? '#f4622f' : '#fff2d5'} strokeWidth={hint ? .074 : .038} />
+            )}
+          </g>
+        )
+      })}
+      {moves.map(({ piece, slot }) => tile(piece, figure.polys[slot], prefix))}
+      {finished && <image className="tan-art" href={`${import.meta.env.BASE_URL}images/tangram/${figure.id}.svg`}
+        x={x} y={y} width={width} height={height} />}
+      {onPick && TAN_IDS.filter(slot => !moves.some(m => m.slot === slot)).map(slot => (
+        <polygon key={slot} points={points(figure.polys[slot])} fill="transparent" data-slot={slot}
+          role="button" aria-label={'Место для детали «' + TAN_NAME[slot] + '»'} tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onPick(figure.poses[slot])
+            }
+          }} />
+      ))}
+    </svg>
+  )
+}
+
+function startingPoses(figure: Figure, mode: Mode) {
+  if (mode !== 'Силуэт') return figure.poses
+  const poses = { ...figure.poses }
+  for (const id of TAN_IDS) {
+    const target = figure.poses[id]
+    poses[id] = { ...target, rot: (target.rot + 45 * (1 + Math.floor(Math.random() * 7))) % 360,
+      flip: id === 'para' && Math.random() > .5 }
+  }
+  return poses
+}
+
+export function TangramGame(props: GameProps) {
+  const [index, setIndex] = useState(0)
+  const [round, setRound] = useState(0)
+  const [mode, setMode] = useState<Mode>(props.age === 'y5' ? 'По цветам' : 'С границами')
+  const go = (step: number) => setIndex((index + step + FIGURES.length) % FIGURES.length)
+  return (
+    <Shell title="Танграм" onExit={props.onExit} onRestart={() => setRound(round + 1)}
+      meta={<span className="meta">Фигура {index + 1} из {FIGURES.length}</span>}>
+      <Round key={index + '-' + round} {...props} figure={FIGURES[index]} mode={mode} setMode={setMode} go={go} />
+    </Shell>
+  )
+}
+
+type RoundProps = GameProps & { figure: Figure; mode: Mode; setMode: (mode: Mode) => void; go: (step: number) => void }
+
+function Round({ figure, age, next, onExit, mode, setMode, go }: RoundProps) {
+  const { record } = useSave()
+  const board = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; piece: TanId; start: Pt; moved: boolean } | null>(null)
+  const [ghost, setGhost] = useState<(Pt & { scale: number }) | null>(null)
+  const [poses, setPoses] = useState(() => startingPoses(figure, mode))
+  const [moves, setMoves] = useState<Move[]>([])
+  const [selected, select] = useState<TanId>()
+  const [highlight, setHighlight] = useState<TanId>()
+  const [message, say] = useState('')
+  const [large, enlarge] = useState(false)
   const [misses, setMisses] = useState(0)
-  const [done, setDone] = useState(false)
-  const [stars, setStars] = useState<StarScore>(1)
-  const svgRef = useRef<SVGSVGElement>(null)
-  const piecesRef = useRef(pieces)
-  const missesRef = useRef(0)
-  const drag = useRef<{ id: TanId; dx: number; dy: number; x: number; y: number; moved: boolean } | null>(null)
+  const finished = moves.length === TAN_IDS.length
+  const stars: StarScore = misses <= 8 ? 3 : misses <= 18 ? 2 : 1
+  const used = (id: TanId) => moves.some(m => m.piece === id)
+  const free = TAN_IDS.filter(slot => !moves.some(m => m.slot === slot))
+  const fits = (id: TanId, slot: TanId) => sameShape(id, slot) && (mode === 'По цветам' ||
+    orientationMatches(id, poses[id].rot, poses[id].flip, figure.poses[slot]))
 
-  piecesRef.current = pieces
-
-  const box = boundsOf(TAN_IDS.map((id) => figure.polys[id]))
-  const viewX = Math.min(box.minX, box.minX) - 0.55
-  const viewY = box.minY - 0.45
-  const viewRight = Math.max(box.maxX, box.minX + 5.7)
-  const viewBottom = box.maxY + 5.15
-  const view = `${viewX} ${viewY} ${viewRight - viewX} ${viewBottom - viewY}`
-  const preview = `${box.minX - 0.15} ${box.minY - 0.15} ${box.maxX - box.minX + 0.3} ${box.maxY - box.minY + 0.3}`
-
-  function toSvg(event: PointerEvent<SVGPolygonElement>): Pt {
-    const svg = svgRef.current
-    if (!svg) return { x: 0, y: 0 }
-    const point = svg.createSVGPoint()
-    point.x = event.clientX
-    point.y = event.clientY
-    const matrix = svg.getScreenCTM()
-    if (!matrix) return { x: 0, y: 0 }
-    const mapped = point.matrixTransform(matrix.inverse())
-    return { x: mapped.x, y: mapped.y }
+  function choose(piece?: TanId) {
+    select(piece)
+    setHighlight(undefined)
+    enlarge(false)
+    say('')
   }
 
-  function commit(next: Piece[]) {
-    piecesRef.current = next
-    setPieces(next)
-    if (next.every((piece) => piece.snapped)) {
-      setStars(starsFor(missesRef.current))
-      setDone(true)
-    }
+  function commit(piece: TanId, slot: TanId) {
+    if (used(piece) || !free.includes(slot)) return
+    setMoves([...moves, { piece, slot }])
+    choose()
+    if (free.length === 1) {
+      record(progressKey(age, 'tangram'), stars)
+      playWin()
+    } else playNote(659, .09)
   }
 
-  function onDown(event: PointerEvent<SVGPolygonElement>, id: TanId) {
-    const piece = piecesRef.current.find((item) => item.id === id)
-    if (!piece || piece.snapped || done) return
-    const point = toSvg(event)
-    drag.current = { id, dx: point.x - piece.x, dy: point.y - piece.y, x: point.x, y: point.y, moved: false }
-    setSelected(id)
-    event.currentTarget.setPointerCapture(event.pointerId)
+  function drop(point: Pt, piece = selected) {
+    if (large) return enlarge(false)
+    if (!piece || finished) return
+    const candidates = free.filter(slot => sameShape(piece, slot))
+    const target = candidates.find(slot => pointInPoly(point, figure.polys[slot])) ??
+      candidates.find(slot => nearEdge(point, figure.polys[slot], .14) && fits(piece, slot))
+    if (target && fits(piece, target)) return commit(piece, target)
+    setMisses(misses + 1)
+    if (!target) say('Попробуй другое место')
+    else say(piece === 'para' && poses[piece].flip !== figure.poses[target].flip ? 'Отрази деталь' : 'Поверни деталь')
   }
 
-  function onMove(event: PointerEvent<SVGPolygonElement>) {
-    const current = drag.current
-    if (!current) return
-    const point = toSvg(event)
-    if (Math.hypot(point.x - current.x, point.y - current.y) > 0.08) current.moved = true
-    const x = point.x - current.dx
-    const y = point.y - current.dy
-    const next = piecesRef.current.map((piece) => (piece.id === current.id ? { ...piece, x, y } : piece))
-    piecesRef.current = next
-    setPieces(next)
+  function hint() {
+    const piece = selected ?? tray.find(id => !used(id))
+    if (!piece) return
+    const slot = free.find(id => fits(piece, id)) ?? free.find(id => sameShape(piece, id))
+    if (!slot) return
+    if (highlight !== slot) {
+      choose(piece)
+      setHighlight(slot)
+      say('Поставь деталь на выделенное место')
+    } else if (!fits(piece, slot)) {
+      setPoses({ ...poses, [piece]: figure.poses[slot] })
+      say('Теперь деталь повёрнута правильно')
+    } else commit(piece, slot)
   }
 
-  function onUp() {
-    const current = drag.current
+  function turn(reflect: boolean) {
+    if (!selected) return
+    const pose = poses[selected]
+    setPoses({ ...poses, [selected]: reflect ? { ...pose, flip: !pose.flip } : { ...pose, rot: (pose.rot + 45) % 360 } })
+    say('')
+  }
+
+  function matrix() {
+    return board.current?.querySelector('svg')?.getScreenCTM()
+  }
+
+  function release(x: number, y: number, piece = selected) {
+    const transform = matrix()
+    if (transform) drop(new DOMPoint(x, y).matrixTransform(transform.inverse()), piece)
+  }
+
+  function start(e: PointerEvent<HTMLButtonElement>, piece: TanId) {
+    if (e.button !== 0 || !e.isPrimary || drag.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { pointer: e.pointerId, piece, start: { x: e.clientX, y: e.clientY }, moved: false }
+    choose(piece)
+  }
+
+  function move(e: PointerEvent) {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    if (!d.moved && Math.hypot(e.clientX - d.start.x, e.clientY - d.start.y) < 6) return
+    d.moved = true
+    setGhost({ x: e.clientX, y: e.clientY, scale: matrix()?.a ?? 50 })
+  }
+
+  function end(e: PointerEvent) {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
     drag.current = null
-    if (!current || !current.moved) return
-    const piece = piecesRef.current.find((item) => item.id === current.id)
-    if (!piece || piece.snapped) return
-    const target = figure.poses[piece.id]
-    if (canSnap(piece.id, piece, target)) {
-      playNote(659, 0.09)
-      commit(piecesRef.current.map((item) => (item.id === piece.id ? { ...item, x: target.x, y: target.y, snapped: true } : item)))
-      return
-    }
-    missesRef.current += 1
-    setMisses(missesRef.current)
-  }
-
-  function turn(kind: 'rot' | 'flip') {
-    if (!selected || done) return
-    const piece = piecesRef.current.find((item) => item.id === selected)
-    if (!piece || piece.snapped) return
-    const pose = kind === 'rot' ? { ...piece, rot: (piece.rot + 45) % 360 } : { ...piece, flip: !piece.flip }
-    const target = figure.poses[piece.id]
-    const snapped = canSnap(piece.id, pose, target)
-    if (snapped) playNote(659, 0.09)
-    commit(
-      piecesRef.current.map((item) =>
-        item.id === piece.id
-          ? { ...pose, x: snapped ? target.x : pose.x, y: snapped ? target.y : pose.y, snapped }
-          : item,
-      ),
-    )
-  }
-
-  const placed = pieces.filter((piece) => piece.snapped).length
-  const ordered = [...pieces.filter((piece) => piece.snapped), ...pieces.filter((piece) => !piece.snapped)]
-  const active = ordered.find((piece) => piece.id === selected)
-  if (active && !active.snapped) {
-    const index = ordered.findIndex((piece) => piece.id === selected)
-    ordered.splice(index, 1)
-    ordered.push(active)
+    setGhost(null)
+    if (d.moved && e.type === 'pointerup') release(e.clientX, e.clientY, d.piece)
   }
 
   return (
-    <Shell
-      title="Танграм"
-      onExit={onExit}
-      onRestart={done ? undefined : onReplay}
-      meta={<span className="meta">Собрано {placed} из 7</span>}
-    >
-      {done ? (
-        <Finish
-          age={age}
-          gameId="tangram"
-          stars={stars}
-          detail={misses === 0 ? 'Все кусочки встали на место' : `Лишних попыток: ${misses}`}
-          onReplay={onReplay}
-          onExit={onExit}
-          next={next}
-        />
+    <section className="tan" data-figure={figure.id}>
+      <div className="tan-nav">
+        <button aria-label="Предыдущая фигура" onClick={() => go(-1)}>‹</button>
+        <h2>{figure.name}</h2>
+        <button aria-label="Следующая фигура" onClick={() => go(1)}>›</button>
+      </div>
+      <div className="tan-wood">
+        <div className="tan-board" ref={board} onClick={e => release(e.clientX, e.clientY)}>
+          <Picture figure={figure} mode={mode} moves={moves} finished={finished} highlight={highlight}
+            onPick={finished ? undefined : point => drop(point)} />
+        </div>
+      </div>
+      {finished ? (
+        <div className="tan-result">
+          <h2 role="status">Все семь деталей на месте!</h2>
+          <Stars value={stars} xl />
+          <button className="btn primary" onClick={() => go(1)}>Следующая фигура →</button>
+          <div className="row-actions">
+            <button className="ghost" onClick={onExit}>К списку игр</button>
+            {next && <button className="ghost" onClick={next.onGo}>{next.emoji} {next.title}</button>}
+          </div>
+        </div>
       ) : (
         <>
-          <div className="tan-head">
-          <svg className="tan-preview" viewBox={preview} aria-label={`Образец: ${figure.name}`}>
-            {TAN_IDS.map((id) => (
-              <polygon key={id} points={pointsOf(figure.polys[id])} fill={TAN_COLOR[id]} stroke="white" strokeWidth={0.035} strokeLinejoin="round" />
-            ))}
-          </svg>
-          <p className="prompt">{figure.name}</p>
+          <div className="tan-status">
+            <span aria-live="polite">Собрано {moves.length} из 7</span>
+            <button className={'tan-sample' + (large ? ' expanded' : '')} onClick={() => enlarge(!large)}
+              aria-label={large ? 'Уменьшить образец' : 'Увеличить образец'}>
+              <Picture figure={figure} moves={sample} mode={mode} />
+            </button>
+            <button aria-label={'Режим игры. ' + mode} onClick={() => {
+              const nextMode = modes[(modes.indexOf(mode) + 1) % modes.length]
+              setMode(nextMode)
+              setPoses(startingPoses(figure, nextMode))
+              choose()
+            }}>{mode} ⇄</button>
           </div>
-          <svg ref={svgRef} className="tan-board" viewBox={view}>
-            {TAN_IDS.map((id) => (
-              <polygon key={`ghost-${id}`} data-ghost={id} points={pointsOf(figure.polys[id])} fill="#eadfce" />
+          <div className="tan-tray" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+            {tray.map(piece => (
+              <button key={piece} data-tan={piece} aria-label={TAN_NAME[piece]} aria-pressed={selected === piece}
+                disabled={used(piece)} onPointerDown={e => start(e, piece)} onClick={e => { if (!e.detail) choose(piece) }}>
+                {used(piece) ? '✓' : <Piece id={piece} pose={poses[piece]} />}
+              </button>
             ))}
-            {ordered.map((piece) => {
-              const ready = !piece.snapped && canSnap(piece.id, piece, figure.poses[piece.id])
-              return (
-                <polygon
-                  key={piece.id}
-                  points={pointsOf(place(piece.id, piece))}
-                  fill={TAN_COLOR[piece.id]}
-                  stroke={piece.snapped ? 'white' : ready ? '#167a45' : piece.id === selected ? '#2A2340' : 'white'}
-                  strokeWidth={piece.id === selected || ready ? 0.07 : 0.04}
-                  strokeLinejoin="round"
-                  data-tan={piece.id}
-                  aria-label={TAN_NAME[piece.id]}
-                  onPointerDown={(event) => onDown(event, piece.id)}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                />
-              )
-            })}
-          </svg>
+            <button aria-label="Отменить ход" disabled={!moves.length}
+              onClick={() => { setMoves(moves.slice(0, -1)); choose() }}>↶</button>
+          </div>
           <div className="tan-actions">
-            <button type="button" className="btn" onClick={() => turn('rot')} disabled={!selected}>
-              Повернуть
-            </button>
-            <button type="button" className="btn" onClick={() => turn('flip')} disabled={!selected}>
-              Отразить
-            </button>
+            <button disabled={!selected || mode === 'По цветам'} onClick={() => turn(false)}>↻ Повернуть</button>
+            <button disabled={selected !== 'para' || mode === 'По цветам'} onClick={() => turn(true)}>↔ Отразить</button>
+            <button onClick={hint}>Подсказка</button>
           </div>
-          <p className="hint">Поверни кусочек и поднеси к месту. Если он рядом и смотрит правильно, то прилипнет.</p>
+          <p role="status">{message || (selected ? 'Нажми на подходящее место' : 'Выбери деталь или перетащи её на доску')}</p>
         </>
       )}
-    </Shell>
+      {ghost && selected && <div className="tan-float" style={{ left: ghost.x, top: ghost.y }}>
+        <Piece id={selected} pose={poses[selected]} scale={ghost.scale} />
+      </div>}
+    </section>
   )
 }

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.21525433 -2.42738636 5.42045815 6.16292027">
+  <g transform="translate(0 0) rotate(0) scale(0.7071067811865476)" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(-0.85 0.89) rotate(0) scale(1.15)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="-0.31" cy="-0.13" r="0.14" fill="#332643" stroke="#fff5d5" stroke-width="0.033600000000000005"/>
+      <circle cx="-0.3422" cy="-0.17200000000000001" r="0.040600000000000004" fill="white" stroke="none" stroke-width="0.04"/>
+      <circle cx="0.31" cy="-0.13" r="0.14" fill="#332643" stroke="#fff5d5" stroke-width="0.033600000000000005"/>
+      <circle cx="0.2778" cy="-0.17200000000000001" r="0.040600000000000004" fill="white" stroke="none" stroke-width="0.04"/>
+      <circle cx="-0.14" cy="0.18" r="0.18" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+      <circle cx="0.14" cy="0.18" r="0.18" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+      <path d="M-.13.06Q0 .01.13.06L0 .2Z" stroke-linecap="round" stroke-linejoin="round" fill="#332643" stroke="none" stroke-width="0.055"/>
+      <path d="M-.18.23Q-.09.3 0 .19Q.09.3.18.23" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.036"/>
+    </g>
+    <path d="M-2.44-.3-1.85-.93-1.26-.3ZM-.62-.65V-2.12L-.1-2.66V-1.23Z" stroke-linecap="round" stroke-linejoin="round" fill="#ff96ab" stroke="none" stroke-width="0.055"/>
+    <rect x="-1" y="0.98" width="0.3" height="0.3" rx="0.05" fill="#fff5d5" stroke="#332643" stroke-width="0.028"/>
+    <path d="M-.85 1.04V1.25M-1.28 1.03l-.55.08M-.42 1.03l.55.08" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.03"/>
+    <circle cx="3.57" cy="3.25" r="0.36" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    <g transform="translate(0.65 3) rotate(0) scale(0.44)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 .83Q-1.42-.14-.68-.68Q-.35-.95 0-.48Q.35-.95.68-.68Q1.42-.14 0 .83Z" stroke-linecap="round" stroke-linejoin="round" fill="#ff5261" stroke="#fff5d5" stroke-width="0.11"/>
+    </g>
+    <path d="M.44 4.88v-.33M.8 4.88v-.33" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.072"/>
+  </g>
+</svg>

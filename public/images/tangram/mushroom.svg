@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.2 -2.2 4.4 4.4">
+  <circle cx="-1.16" cy="-0.33" r="0.16" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+  <circle cx="-0.51" cy="-0.85" r="0.2" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+  <circle cx="0.24" cy="-1.33" r="0.13" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+  <circle cx="0.59" cy="-0.57" r="0.25" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+  <circle cx="1.32" cy="-0.25" r="0.1" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+  <g transform="translate(0 1.43) rotate(0) scale(0.85)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+    <circle cx="-0.31645" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+    <circle cx="0.29" cy="-0.09" r="0.115" fill="#332643" stroke="#fff5d5" stroke-width="0.0276"/>
+    <circle cx="0.26354999999999995" cy="-0.1245" r="0.03335" fill="white" stroke="none" stroke-width="0.04"/>
+    <path d="M-.19.14Q0 .39.19.14" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.065"/>
+    <circle cx="-0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+    <circle cx="0.41" cy="0.11" r="0.07" fill="#ff96ab" stroke="none" stroke-width="0.04"/>
+  </g>
+  <path d="M-1.17.13V.42M-.88.13V.33M.88.13V.33M1.17.13V.42" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#fff5d5" stroke-width="0.065"/>
+</svg>

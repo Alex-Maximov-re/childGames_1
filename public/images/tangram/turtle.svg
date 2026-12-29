@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.61421356 -2.2 6.81421356 3.4">
+  <circle cx="-2.84" cy="-0.12" r="0.105" fill="#332643" stroke="#fff5d5" stroke-width="0.025199999999999997"/>
+  <circle cx="-2.86415" cy="-0.1515" r="0.030449999999999998" fill="white" stroke="none" stroke-width="0.04"/>
+  <path d="M-3.12.09Q-2.97.3-2.75.11" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#332643" stroke-width="0.055"/>
+  <path d="M0-1.38.58-1.03.58-.45 0-.15-.58-.45-.58-1.03Z" stroke-linecap="round" stroke-linejoin="round" fill="#55e5ca" stroke="#fff5d5" stroke-width="0.075"/>
+  <path d="M0-1.38V-1.88M.58-1.03l.35.02M-.58-1.03l-.35.02M.58-.45l.34.39M-.58-.45l-.34.39" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#fff5d5" stroke-width="0.07"/>
+  <g transform="translate(0 -0.78) rotate(0) scale(0.36)" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0 0) rotate(0) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(60) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(120) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(180) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(240) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <g transform="translate(0 0) rotate(300) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-0.55" r="0.37" fill="#fff5d5" stroke="none" stroke-width="0.04"/>
+    </g>
+    <circle cx="0" cy="0" r="0.39" fill="#ffd442" stroke="#332643" stroke-width="0.05"/>
+  </g>
+</svg>

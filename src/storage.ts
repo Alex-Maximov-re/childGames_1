@@ -1,4 +1,5 @@
 import { GAME_IDS } from './catalog'
+import { levelCount } from './games/match3'
 import { AGE_IDS, type AgeId, type Platform } from './types'
 
 const KEY_BY_PLATFORM: Record<Platform, string> = {
@@ -32,6 +33,12 @@ function cleanStars(input: unknown): Record<string, number> {
   const source = input as Record<string, unknown>
   const stars: Record<string, number> = {}
   for (const age of AGE_IDS) {
+    for (let level = 1; level <= levelCount; level++) {
+      const key = `${age}:match3:${level}`
+      const value = source[key]
+      if (value !== 1 && value !== 2 && value !== 3) break
+      stars[key] = value
+    }
     for (const id of GAME_IDS) {
       const key = `${age}:${id}`
       const value = source[key]

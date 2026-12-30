@@ -23,6 +23,10 @@ class BackgroundMusic {
     this.gestured = true
   }
 
+  quiet(enabled: boolean): void {
+    this.audio.volume = enabled ? 0.035 : 0.3
+  }
+
   private shouldPlay(): boolean {
     return this.gestured && isSound() && !this.hidden && document.visibilityState !== 'hidden'
   }

@@ -135,9 +135,9 @@ export function App() {
       <div className="bg-blobs" aria-hidden="true"><span /><span /><span /></div>
       <div className="frame" data-age={screen.age} data-platform={platform}>
         <NativeDragStars />
-        {screen.id !== 'memory' && <Nav place={screen.age} onHome={home} onAge={choose} onAll={() => choose('all')}
+        {screen.id !== 'memory' && screen.id !== 'echo' && <Nav place={screen.age} onHome={home} onAge={choose} onAll={() => choose('all')}
           onParents={() => setScreen({ name: 'gate' })} onNews={() => setScreen({ name: 'news' })} />}
-        <div className={screen.id === 'memory' ? 'memory-app' : 'app'}>
+        <div className={screen.id === 'memory' || screen.id === 'echo' ? 'memory-app' : 'app'}>
           <Guard key={loc}>
             <PlayScreen age={screen.age} id={screen.id} nonce={nonce}
               onExit={() => setScreen(screen.from)}

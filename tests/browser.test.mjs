@@ -81,6 +81,88 @@ async function exerciseMenu() {
     check(cards().length === 20 && find('.mem-action').getBoundingClientRect().bottom <= innerHeight, 'Large board fits')
     await new Promise(resolve => setTimeout(resolve, 3200))
     check(cards().every(card => !card.disabled && !card.classList.contains('visible')), 'Automatic preview end')
+    await click('.mem-header button')
+    await click('.mem-header button')
+    await click('.cover:nth-child(4) button')
+    check(document.querySelectorAll('.echo-fields button').length === 4, 'Echo fields')
+    await click('.echo-fields button')
+    check(find('.echo-modes button:nth-child(2)').disabled, 'Listen requires sound')
+    await click('.echo-modes button')
+    await click('.echo-levels button')
+    const buttons = () => [...document.querySelectorAll('.echo-key')]
+    async function watch() {
+      const notes = []
+      let last = -1
+      for (let t = 0; t < 140; t++) {
+        const keys = buttons()
+        if (keys.length && !keys[0].disabled) return notes
+        const active = keys.findIndex(button => button.classList.contains('show'))
+        if (active >= 0 && active !== last) notes.push(active)
+        last = active
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      throw Error('Timed out watching Echo')
+    }
+    const tap = i => click('.echo-key:nth-child(' + (i + 1) + ')')
+    const example = await watch()
+    check(example.length === 1 && buttons().length === 4, 'Echo tutorial')
+    await tap(example[0])
+    for (let round = 0; round < 3; round++) {
+      const notes = await watch()
+      check(notes.length === 2, 'Echo sequence length')
+      if (!round) {
+        await click('.echo-actions .gold')
+        check(String(await watch()) === String(notes), 'Repeat same sequence')
+        await tap((notes[0] + 1) % 4)
+        check(String(await watch()) === String(notes), 'Retry same sequence')
+      }
+      for (const n of notes) await tap(n)
+    }
+    await new Promise(resolve => setTimeout(resolve, 950))
+    check(find('.echo-result'), 'Echo win')
+    const echo = JSON.parse(localStorage.getItem('luchik-web-v2')).echo
+    check(echo.scores['y6:0:copy'][0] === 2 && echo.taught, 'Saved Echo level')
+    await click('.echo-header button')
+    check(!find('.echo-levels button:nth-child(2)').disabled, 'Next level unlocked')
+    await click('.echo-header button')
+    await click('.echo-modes button:nth-child(3)')
+    await click('.echo-actions .gold')
+    await tap(1)
+    await tap(2)
+    await click('.echo-actions .gold')
+    await click('.echo-actions button:nth-child(2)')
+    check(find('.echo-round h2').textContent === 'Твоя мелодия', 'Recording playback')
+    await click('.echo-actions button:last-child')
+    await click('.echo-header button')
+    await click('.ages button:nth-child(6)')
+    await click('.cover:nth-child(7) button')
+    await click('.echo-fields button:nth-child(3)')
+    await click('.echo-modes button:nth-child(3)')
+    await click('.echo-levels button')
+    const reverse = await watch()
+    check(reverse.length === 3, 'Reverse sequence')
+    for (const n of reverse.reverse()) await tap(n)
+    check(find('.echo-board.solved'), 'Reverse solved')
+    await click('.echo-actions button:last-child')
+    await click('.echo-fields button:nth-child(4)')
+    await click('.echo-modes button:last-child')
+    const first = await watch()
+    check(buttons().length === 5 && first.length === 1, 'Five controls in record mode')
+    await tap(first[0])
+    const longer = await watch()
+    check(longer.length === 2 && longer[0] === first[0], 'Record sequence grows')
+    await tap((first[0] + 1) % 5)
+    await new Promise(resolve => setTimeout(resolve, 900))
+    check(find('.echo-result') && JSON.parse(localStorage.getItem('luchik-web-v2')).echo.records['y79:3'] === 1, 'Personal best')
+    await click('.echo-header button')
+    await click('.echo-header button')
+    await click('.echo-header button')
+    await click('.ages button:nth-child(4)')
+    await click('.cover:nth-child(4) button')
+    await click('.echo-fields button:nth-child(2)')
+    await click('.echo-modes button')
+    await click('.echo-levels button')
+    check(buttons().length === 3, 'Three petals at age five')
     document.body.dataset.result = 'passed'
   } catch (error) {
     document.body.dataset.result = error.message
@@ -117,7 +199,7 @@ test('mobile menu, favorites, game return, rewards and parent gate', {
   const { stdout } = await promisify(execFile)(chrome, [
     '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
     '--user-data-dir=' + profile, '--window-size=390,844', '--hide-scrollbars',
-    '--virtual-time-budget=16000', '--dump-dom',
+    '--virtual-time-budget=62000', '--dump-dom',
     ...(process.env.MENU_SCREENSHOT ? ['--screenshot=' + process.env.MENU_SCREENSHOT] : []),
     server.resolvedUrls.local[0] + 'mobile-test',
   ], { timeout: 45000, maxBuffer: 2000000, windowsHide: true })

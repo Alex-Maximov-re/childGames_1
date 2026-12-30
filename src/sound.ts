@@ -9,7 +9,7 @@ export function isSound(): boolean {
   return sound
 }
 
-function context(): AudioContext | null {
+export function context(): AudioContext | null {
   const Ctx =
     window.AudioContext ||
     (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext

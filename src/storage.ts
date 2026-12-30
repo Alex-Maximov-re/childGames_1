@@ -1,3 +1,4 @@
+import { cleanMemory, type MemoryProgress } from './games/memory'
 import { GAME_IDS, games, progressKey } from './catalog'
 import { levelCount } from './games/match3'
 import { AGE_IDS, type AgeId, type Platform } from './types'
@@ -15,6 +16,7 @@ export function setStorageScope(platform: Platform): void {
 }
 
 export type SaveData = {
+  memory: MemoryProgress
   favorites: string[]
   recent: string | null
   sound: boolean
@@ -23,7 +25,7 @@ export type SaveData = {
 }
 
 function emptySave(): SaveData {
-  return { favorites: [], recent: null, sound: true, age: null, stars: {} }
+  return { memory: cleanMemory(), favorites: [], recent: null, sound: true, age: null, stars: {} }
 }
 
 function isAge(value: unknown): value is AgeId {
@@ -58,6 +60,7 @@ export function loadSave(): SaveData {
     const keys = games.map(game => progressKey(game.age, game.id))
     const favorites = Array.isArray(parsed.favorites) ? new Set(parsed.favorites) : new Set()
     return {
+      memory: cleanMemory(parsed.memory),
       favorites: keys.filter(key => favorites.has(key)),
       recent: parsed.recent && keys.includes(parsed.recent) ? parsed.recent : null,
       sound: parsed.sound !== false,

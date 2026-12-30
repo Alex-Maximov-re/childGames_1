@@ -137,25 +137,6 @@ export function makeVoiceRounds(age: AgeId): VoiceRound[] {
     })
 }
 
-export type MemoryFace = { id: string; emoji: string; name: string; uid: string }
-
-const MEMORY_FACES = [
-  { id: 'cow', emoji: '🐮', name: 'корова' },
-  { id: 'dog', emoji: '🐶', name: 'собака' },
-  { id: 'cat', emoji: '🐱', name: 'кошка' },
-  { id: 'pig', emoji: '🐷', name: 'свинья' },
-  { id: 'frog', emoji: '🐸', name: 'лягушка' },
-  { id: 'fox', emoji: '🦊', name: 'лиса' },
-]
-
-export function makeDeck(pairs: number): MemoryFace[] {
-  const cards = MEMORY_FACES.slice(0, pairs).flatMap((face) => [
-    { ...face, uid: `${face.id}-1` },
-    { ...face, uid: `${face.id}-2` },
-  ])
-  return shuffle(cards)
-}
-
 export type CountRound = { emoji: string; question: string; n: number; options: number[] }
 
 const COUNT_KINDS = [

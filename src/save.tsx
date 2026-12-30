@@ -1,3 +1,4 @@
+import { award, cleanMemory, type Match } from './games/memory'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { getBackgroundMusic } from './background-music'
 import { setSoundEnabled } from './sound'
@@ -11,6 +12,7 @@ type SaveApi = {
   setAge: (age: AgeId) => void
   favorite: (key: string) => void
   remember: (key: string) => void
+  recordMatch: (match: Match) => void
   record: (key: string, stars: number) => void
 }
 
@@ -36,7 +38,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
 
   const resetProgress = useCallback(() => {
     setSave((prev) => {
-      const next = { ...prev, stars: {} }
+      const next = { ...prev, memory: cleanMemory(), stars: {} }
       writeSave(next)
       return next
     })
@@ -71,6 +73,16 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const recordMatch = useCallback((match: Match) => {
+    setSave(prev => {
+      const memory = award(prev.memory, match)
+      if (!match.finished && memory.badges.length === prev.memory.badges.length) return prev
+      const next = { ...prev, memory }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
   const record = useCallback((key: string, stars: number) => {
     const safe = Math.min(3, Math.max(1, Math.round(stars)))
     setSave((prev) => {
@@ -83,8 +95,8 @@ export function SaveProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ save, toggleSound, resetProgress, setAge, favorite, remember, record }),
-    [save, toggleSound, resetProgress, setAge, favorite, remember, record],
+    () => ({ save, toggleSound, resetProgress, setAge, favorite, remember, recordMatch, record }),
+    [save, toggleSound, resetProgress, setAge, favorite, remember, recordMatch, record],
   )
 
   return <SaveContext.Provider value={value}>{children}</SaveContext.Provider>

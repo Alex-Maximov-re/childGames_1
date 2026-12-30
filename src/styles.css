@@ -659,62 +659,7 @@ h1, h2, p { overflow-wrap: break-word; }
 
 .pad button.ok { background: var(--accent); color: white; }
 
-.memory {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-width: 420px;
-  margin: 0 auto;
-}
-
-.card {
-  position: relative;
-  aspect-ratio: 1;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  border-radius: 16px;
-}
-
-.card:active, .cell:active { transform: none; }
-
-.card-inner {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  transition: transform 0.35s ease;
-  border-radius: 16px;
-}
-
-.card.on .card-inner { transform: rotateY(180deg); }
-
-.face {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  box-shadow: var(--shadow);
-  font-size: clamp(1.8rem, 8vw, 2.5rem);
-}
-
-.face.back {
-  background:
-    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.7), transparent 36%),
-    #ffb703;
-  color: white;
-}
-
-.face.front {
-  background: white;
-  transform: rotateY(180deg);
-  font-size: clamp(3.6rem, 16vw, 5rem);
-  line-height: 1;
-}
-.card.known .face.front { box-shadow: inset 0 0 0 3px #8ee0b0, var(--shadow); }
+.cell:active { transform: none; }
 
 .mole-board {
   width: min(100%, 440px);
@@ -1780,7 +1725,6 @@ h1, h2, p { overflow-wrap: break-word; }
 @media (min-width: 760px) {
   .age-grid { grid-template-columns: repeat(4, 1fr); }
   .game-grid { grid-template-columns: 1fr 1fr; }
-  .memory { grid-template-columns: repeat(4, 1fr); max-width: 520px; }
 }
 
 @media (max-height: 520px) {
@@ -1789,11 +1733,7 @@ h1, h2, p { overflow-wrap: break-word; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rays, .item, .pop, .shake, .confetti i, .card-inner { animation: none; transition: none; }
-  .card-inner { transform: none !important; }
-  .card .face.front { display: none; }
-  .card.on .face.back { display: none; }
-  .card.on .face.front { display: grid; transform: none; }
+  .rays, .item, .pop, .shake, .confetti i { animation: none; transition: none; }
   .confetti { display: none; }
   .mole-tongue, .hole.tease .mole, .mole-stars i { animation: none; }
   .mole-stars i { opacity: 1; transform: none; }

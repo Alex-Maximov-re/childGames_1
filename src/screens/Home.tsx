@@ -1,53 +1,48 @@
-import { Luchik } from '../art'
-import { ages, games, progressKey } from '../catalog'
-import { usePlatform } from '../platform'
-import { platformFoot, platformSubtitle, APP_VERSION } from '../product'
+import { ages, games, gameKey, type GameInfo } from '../catalog'
+import { levelCount } from '../games/match3'
 import { useSave } from '../save'
-import { cx, plural } from '../text'
 import type { AgeId } from '../types'
+import { art } from './Meadow'
 
-export function Home({ onAge }: { onAge: (age: AgeId) => void }) {
-  const platform = usePlatform()
+export type Actions = {
+  choose: (age: AgeId | 'all') => void
+  play: (game: GameInfo) => void
+}
+
+export function Continue({ play, age }: Pick<Actions, 'play'> & { age?: AgeId }) {
   const { save } = useSave()
-  const earned = games.reduce((sum, game) => sum + (save.stars[progressKey(game.age, game.id)] ?? 0), 0)
-  const max = games.length * 3
-
+  const recent = games.find(game => gameKey(game) === save.recent)
+  const game = age && recent?.age !== age
+    ? games.find(game => game.age === age && game.id === 'match3')
+    : recent
+  if (!game) return null
+  const fruit = game.id === 'match3'
+  let level = 1
+  while (fruit && level < levelCount && save.stars[gameKey(game) + ':' + level]) level++
+  const detail = fruit ? 'Уровень ' + level : ages.find(item => item.id === game.age)?.title
   return (
-    <main className="home">
-      <header className="top-row">
-        <div className="brand">
-          <Luchik />
-          <div>
-            <h1>Лучик</h1>
-            <p className="muted">{platformSubtitle(platform)}</p>
-          </div>
-        </div>
-      </header>
-      <p className="score">
-        {earned === 0
-          ? 'Звёзды появятся после первой игры'
-          : `${earned} ${plural(earned, 'звезда', 'звезды', 'звёзд')} из ${max}`}
-      </p>
-      <div className="age-grid">
-        {ages.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={cx('age-card', item.id, save.age === item.id && 'current')}
-            onClick={() => onAge(item.id)}
-          >
-            <span className="blob" aria-hidden="true">
-              {item.emoji}
-            </span>
-            <span className="age-copy">
-              <strong>{item.title}</strong>
-              <span className="muted">{item.text}</span>
-            </span>
+    <button className="resume" onClick={() => play(game)}>
+      <img src={art(fruit ? 'fruits' : game.id)} alt="" />
+      <span>{recent === game ? 'Продолжить игру' : 'Начать игру'}<small>{game.title} · {detail}</small></span>
+      <b aria-hidden="true">▶</b>
+    </button>
+  )
+}
+
+export function Home({ choose, play }: Actions) {
+  const { save } = useSave()
+  return (
+    <main>
+      <h1>Во что поиграем?</h1>
+      <Continue play={play} />
+      <h2>Выбери возраст</h2>
+      <div className="meadow-grid ages">
+        {[...ages, { id: 'all' as const, title: 'Все игры' }].map(item => (
+          <button key={item.id} onClick={() => choose(item.id)} aria-current={save.age === item.id || undefined}>
+            <img src={art(item.id)} alt={item.title} />
           </button>
         ))}
       </div>
-      <p className="foot">{platformFoot(platform)}</p>
-      <p className="home-version">v {APP_VERSION}</p>
     </main>
   )
 }

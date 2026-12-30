@@ -1,63 +1,58 @@
-import { ages, games, progressKey } from '../catalog'
+import { ages, games, gameKey, type GameInfo } from '../catalog'
 import { useSave } from '../save'
-import { cx } from '../text'
-import type { AgeId, GameId } from '../types'
+import type { AgeId } from '../types'
 import { Stars } from '../ui'
+import { Continue, type Actions } from './Home'
+import { art } from './Meadow'
 
-export function GameList({
-  age,
-  onAge,
-  onBack,
-  onPlay,
-}: {
-  age: AgeId
-  onAge: (age: AgeId) => void
-  onBack: () => void
-  onPlay: (id: GameId) => void
-}) {
-  const { save } = useSave()
-  const current = ages.find((item) => item.id === age)
-  if (!current) return null
-  const list = games.filter((game) => game.age === age)
+export function GameList({ age, choose, play }: Actions & { age: AgeId | 'all' | 'favorites' }) {
+  const { save, favorite } = useSave()
+  const favorites = age === 'favorites'
+  const list = favorites ? games.filter(game => save.favorites.includes(gameKey(game))) : games
+
+  function card(game: GameInfo) {
+    const key = gameKey(game)
+    const liked = save.favorites.includes(key)
+    const range = ages.find(item => item.id === game.age)?.title
+    return (
+      <article className="cover" key={key}>
+        <button onClick={() => play(game)} title={game.blurb}>
+          <img src={art(game.id)} alt="" loading="lazy" />
+          <strong>{game.title}</strong>
+          {favorites && <small>{range}</small>}
+          <Stars value={save.stars[key] ?? 0} />
+        </button>
+        <button className="heart" aria-pressed={liked} onClick={() => favorite(key)}
+          aria-label={game.title + ', ' + range + ' в любимых'}>
+          {liked ? '♥' : '♡'}
+        </button>
+      </article>
+    )
+  }
 
   return (
     <main>
-      <header className="play-top">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="На главную">
-          ←
-        </button>
-        <div className="grow">
-          <h1>{current.title}</h1>
-          <p className="muted">{current.text}</p>
-        </div>
-      </header>
-      <div className="chips">
-        {ages.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={cx('chip', item.id === age && 'on')}
-            aria-pressed={item.id === age}
-            onClick={() => onAge(item.id)}
-          >
-            {item.range}
-          </button>
-        ))}
+      <div className="picker">
+        <h1>{favorites ? 'Любимые игры' : 'Выбери игру'}</h1>
+        {!favorites && <select aria-label="Возраст" value={age} onChange={e => choose(e.target.value as AgeId | 'all')}>
+          {ages.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          <option value="all">Все игры</option>
+        </select>}
       </div>
-      <div className="game-grid">
-        {list.map((game) => (
-          <button key={game.id} type="button" className="game-card" onClick={() => onPlay(game.id)}>
-            <span className="blob sm" aria-hidden="true">
-              {game.emoji}
-            </span>
-            <span className="body">
-              <strong>{game.title}</strong>
-              <span className="muted">{game.blurb}</span>
-              <Stars value={save.stars[progressKey(age, game.id)] ?? 0} />
-            </span>
-          </button>
-        ))}
-      </div>
+      <Continue play={play} age={favorites || age === 'all' ? undefined : age} />
+      {favorites ? list.length ? <div className="meadow-grid">{list.map(card)}</div> :
+        <section className="panel">
+          <img width="112" src={art('sun6', 'png')} alt="" />
+          <h2>Добавь любимые игры</h2>
+          <p>Нажми на сердечко на обложке игры, и она появится здесь.</p>
+          <button className="btn primary" onClick={() => choose('all')}>Все игры</button>
+        </section> :
+        ages.filter(item => age === 'all' || item.id === age).map(item =>
+          <section key={item.id}>
+            {age === 'all' && <h2>{item.title}</h2>}
+            <div className="meadow-grid">{list.filter(game => game.age === item.id).map(card)}</div>
+          </section>
+        )}
     </main>
   )
 }

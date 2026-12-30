@@ -1,4 +1,4 @@
-import { GAME_IDS } from './catalog'
+import { GAME_IDS, games, progressKey } from './catalog'
 import { levelCount } from './games/match3'
 import { AGE_IDS, type AgeId, type Platform } from './types'
 
@@ -15,13 +15,15 @@ export function setStorageScope(platform: Platform): void {
 }
 
 export type SaveData = {
+  favorites: string[]
+  recent: string | null
   sound: boolean
   age: AgeId | null
   stars: Record<string, number>
 }
 
 function emptySave(): SaveData {
-  return { sound: true, age: null, stars: {} }
+  return { favorites: [], recent: null, sound: true, age: null, stars: {} }
 }
 
 function isAge(value: unknown): value is AgeId {
@@ -53,7 +55,11 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return emptySave()
     const parsed = JSON.parse(raw) as Partial<SaveData>
+    const keys = games.map(game => progressKey(game.age, game.id))
+    const favorites = Array.isArray(parsed.favorites) ? new Set(parsed.favorites) : new Set()
     return {
+      favorites: keys.filter(key => favorites.has(key)),
+      recent: parsed.recent && keys.includes(parsed.recent) ? parsed.recent : null,
       sound: parsed.sound !== false,
       age: isAge(parsed.age) ? parsed.age : null,
       stars: cleanStars(parsed.stars),

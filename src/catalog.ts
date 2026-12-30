@@ -161,3 +161,12 @@ export const games: GameInfo[] = [
   { id: 'match3', age: 'y10', emoji: '🍓', title: 'Три в ряд', blurb: 'Собирай фрукты и открывай новые сады' },
   { id: 'tangram', age: 'y10', emoji: '🔺', title: 'Танграм', blurb: 'Собери такую же фигурку из кусочков' },
 ]
+
+
+export function gameKey(game: GameInfo) {
+  return progressKey(game.age, game.id)
+}
+
+export function totalStars(stars: Record<string, number>) {
+  return games.reduce((sum, game) => sum + (stars[gameKey(game)] ?? 0), 0)
+}

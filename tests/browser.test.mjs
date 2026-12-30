@@ -1,0 +1,89 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'vite'
+
+const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+
+async function exerciseMenu() {
+  const pause = () => new Promise(resolve => setTimeout(resolve, 150))
+  const find = selector => document.querySelector(selector)
+  const check = (condition, message) => { if (!condition) throw Error(message) }
+  const click = async selector => {
+    check(find(selector), selector)
+    find(selector).click()
+    await pause()
+    check(document.documentElement.scrollWidth <= innerWidth, 'Overflow after ' + selector)
+  }
+  try {
+    await pause()
+    check(innerWidth === 390, 'Mobile viewport')
+    check(document.querySelectorAll('.ages button').length === 8, 'Age cards')
+    await click('.ages button:last-child')
+    check(document.querySelectorAll('.cover').length === 52, 'Catalog')
+    await click('.heart[aria-label*="Пары, 5 лет"]')
+    await click('.dock button:nth-child(2)')
+    check(find('.cover small').textContent === '5 лет', 'Favorite age')
+    await click('.cover button')
+    const saved = JSON.parse(localStorage.getItem('luchik-web-v2'))
+    check(saved.recent === 'y5:memory' && saved.favorites.includes(saved.recent), 'Saved favorite')
+    await click('button[aria-label="Назад"]')
+    check(find('.picker h1').textContent === 'Любимые игры', 'Back to favorites')
+    await click('.dock button:nth-child(3)')
+    check(find('.trophy strong').textContent === '3 звезды', 'Star total')
+    await click('.dock button:last-child')
+    const answer = find('.expr').textContent.split('+').map(Number).reduce((a,b) => a+b)
+    for (const digit of String(answer)) {
+      Array.from(document.querySelectorAll('.pad button')).find(b => b.textContent === digit).click()
+      await pause()
+    }
+    await click('.pad .ok')
+    check(find('.adults h2').textContent.includes('3 звезды'), 'Parents balance')
+    await click('.dock button:first-child')
+    check(find('.resume').textContent.includes('Пары'), 'Recent game')
+    document.body.dataset.result = 'passed'
+  } catch (error) {
+    document.body.dataset.result = error.message
+  }
+  window.parent.document.body.dataset.result = document.body.dataset.result
+}
+
+test('mobile menu, favorites, game return, rewards and parent gate', {
+  skip: !existsSync(chrome) && 'Set CHROME_PATH to a Chromium executable',
+}, async t => {
+  const profile = mkdtempSync(join(tmpdir(), 'meadow-test-'))
+  t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 5 }))
+  const server = await createServer({
+    configFile: 'apps/web/vite.config.ts',
+    server: { host: '127.0.0.1', port: 5186, strictPort: false, hmr: false },
+    plugins: [{
+      name: 'test-menu',
+      configureServer(server) {
+        server.middlewares.use('/mobile-test', (_, res) => {
+          res.setHeader('Content-Type', 'text/html')
+          res.end('<!doctype html><body style="margin:0"><iframe src="/" width="390" height="844" style="border:0"></iframe></body>')
+        })
+      },
+      transformIndexHtml(html) {
+        return html.replace('<head>', `<head><script>
+          localStorage.setItem('luchik-web-v2', JSON.stringify({sound:false, stars:{'y5:memory':3}}))
+          window.addEventListener('load', ${exerciseMenu.toString()})
+        </script>`)
+      },
+    }],
+  })
+  t.after(() => server.close())
+  await server.listen()
+  const { stdout } = await promisify(execFile)(chrome, [
+    '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+    '--user-data-dir=' + profile, '--window-size=390,844', '--hide-scrollbars',
+    '--virtual-time-budget=6500', '--dump-dom',
+    ...(process.env.MENU_SCREENSHOT ? ['--screenshot=' + process.env.MENU_SCREENSHOT] : []),
+    server.resolvedUrls.local[0] + 'mobile-test',
+  ], { timeout: 45000, maxBuffer: 2000000, windowsHide: true })
+  assert.equal(stdout.match(/data-result="([^"]*)"/)?.[1], 'passed')
+})

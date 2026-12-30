@@ -13,7 +13,10 @@ import { PlatformProvider } from './platform'
 import { SaveProvider } from './save'
 import { setStorageScope } from './storage'
 import type { Platform } from './types'
+import '@fontsource/nunito/cyrillic-900.css'
+import '@fontsource/nunito/latin-900.css'
 import './styles.css'
+import './meadow.css'
 
 export function boot(platform: Platform): void {
   setStorageScope(platform)

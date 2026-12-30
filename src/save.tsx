@@ -9,6 +9,8 @@ type SaveApi = {
   toggleSound: () => void
   resetProgress: () => void
   setAge: (age: AgeId) => void
+  favorite: (key: string) => void
+  remember: (key: string) => void
   record: (key: string, stars: number) => void
 }
 
@@ -49,6 +51,26 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const favorite = useCallback((key: string) => {
+    setSave(prev => {
+      const favorites = prev.favorites.includes(key)
+        ? prev.favorites.filter(item => item !== key)
+        : [...prev.favorites, key]
+      const next = { ...prev, favorites }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
+  const remember = useCallback((recent: string) => {
+    setSave(prev => {
+      if (prev.recent === recent) return prev
+      const next = { ...prev, recent }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
   const record = useCallback((key: string, stars: number) => {
     const safe = Math.min(3, Math.max(1, Math.round(stars)))
     setSave((prev) => {
@@ -61,8 +83,8 @@ export function SaveProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ save, toggleSound, resetProgress, setAge, record }),
-    [save, toggleSound, resetProgress, setAge, record],
+    () => ({ save, toggleSound, resetProgress, setAge, favorite, remember, record }),
+    [save, toggleSound, resetProgress, setAge, favorite, remember, record],
   )
 
   return <SaveContext.Provider value={value}>{children}</SaveContext.Provider>

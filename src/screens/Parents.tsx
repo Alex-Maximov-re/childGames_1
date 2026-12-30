@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ANIMAL_PHOTO_CREDITS } from '../animalCredits'
-import { games } from '../catalog'
+import { totalStars } from '../catalog'
+import { art } from './Meadow'
 import { usePlatform } from '../platform'
 import { APP_VERSION, platformTitle, platformWhere } from '../product'
 import { randInt } from '../random'
@@ -66,14 +67,7 @@ export function ParentGate({ onExit, onSuccess }: { onExit: () => void; onSucces
 
   return (
     <main>
-      <header className="play-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label="На главную">
-          ←
-        </button>
-        <div className="grow">
-          <h1>Для взрослых</h1>
-        </div>
-      </header>
+      <h1>Для взрослых</h1>
       {failed ? (
         <section className="panel">
           <p>Пример не сошёлся. Попросите взрослого и откройте раздел ещё раз с главной.</p>
@@ -96,43 +90,23 @@ export function ParentGate({ onExit, onSuccess }: { onExit: () => void; onSucces
   )
 }
 
-export function Parents({ onExit }: { onExit: () => void }) {
+export function Parents({ onNews }: { onNews: () => void }) {
   const platform = usePlatform()
   const { save, toggleSound, resetProgress } = useSave()
   const where = platformWhere(platform)
   const [ask, setAsk] = useState(false)
   const [note, setNote] = useState('')
-  const earned = games.reduce((sum, game) => sum + (save.stars[game.id] ?? 0), 0)
+  const earned = totalStars(save.stars)
 
   return (
-    <main>
-      <header className="play-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label="На главную">
-          ←
-        </button>
-        <div className="grow">
-          <h1>Родителям</h1>
-        </div>
-      </header>
+    <main className="adults">
+      <h1><img alt="" src={art('family')} />Родителям</h1>
+      <button role="switch" aria-checked={save.sound} className="panel audio-switch" onClick={toggleSound}>
+        <span aria-hidden="true">{save.sound ? '🔊' : '🔇'}</span> Звук и музыка <i />
+      </button>
       <section className="panel">
-        <h2>Звук</h2>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={save.sound}
-          className={save.sound ? 'switch on' : 'switch'}
-          onClick={toggleSound}
-        >
-          <span className="knob" aria-hidden="true" />
-          {save.sound ? 'Звук включён' : 'Звук выключен'}
-        </button>
-        <p>Так включаются фоновая музыка, короткие мелодии и голос, который читает задания.</p>
-      </section>
-      <section className="panel">
-        <h2>Звёзды</h2>
-        <p>
-          Сейчас сохранено {earned} {plural(earned, 'звезда', 'звезды', 'звёзд')}. Они лежат только {where}.
-        </p>
+        <h2>⭐ {earned} {plural(earned, 'звезда', 'звезды', 'звёзд')}</h2>
+        <p>Прогресс {where}</p>
         {ask ? (
           <div className="row-actions">
             <button
@@ -157,37 +131,32 @@ export function Parents({ onExit }: { onExit: () => void }) {
         )}
         {note && <p className="hint">{note}</p>}
       </section>
-      <section className="panel">
-        <h2>Обратная связь</h2>
-        <p>
-          Просим предоставить обратную связь по приложению и все пожелания для улучшения на почту{' '}
-          <a href="mailto:aleks.maksimov.re@gmail.com">aleks.maksimov.re@gmail.com</a>.
-        </p>
+      <section className="panel info">
+        <details>
+          <summary>✉️ Обратная связь</summary>
+          <p>Напишите нам на <a href="mailto:aleks.maksimov.re@gmail.com">aleks.maksimov.re@gmail.com</a>.</p>
+        </details>
+        <details>
+          <summary>🖼️ Авторы иллюстраций</summary>
+          <p>В игре «Угадать животное» фотографии с Wikimedia Commons.</p>
+          <ul className="credits">
+            {ANIMAL_PHOTO_CREDITS.map(item => (
+              <li key={item.name}>{item.name}: {item.author}, {item.license}</li>
+            ))}
+          </ul>
+          <p>В «Угадай по тени» звери из набора Fluent Emoji, © Microsoft Corporation, лицензия MIT.</p>
+        </details>
+        <details>
+          <summary>🛡️ Конфиденциальность</summary>
+          <p>Лучик не просит имя, почту и фото. Ответы, звёзды и любимые игры остаются {where}.</p>
+        </details>
+        <details>
+          <summary>ℹ️ О приложении</summary>
+          <p>{platformTitle(platform)}, версия {APP_VERSION}. Переключатель звука управляет музыкой, эффектами и голосом.</p>
+          <button className="btn" onClick={onNews}>Что нового</button>
+        </details>
       </section>
-      <section className="panel">
-        <h2>Фотографии зверей</h2>
-        <p>В игре «Угадать животное» фотографии с Wikimedia Commons.</p>
-        <ul className="credits">
-          {ANIMAL_PHOTO_CREDITS.map((item) => (
-            <li key={item.name}>
-              {item.name}: {item.author}, {item.license}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="panel">
-        <h2>Картинки в «Угадай по тени»</h2>
-        <p>Звери из набора Fluent Emoji, © Microsoft Corporation, лицензия MIT.</p>
-      </section>
-      <section className="panel privacy">
-        <h2>Без рекламы и без анкет</h2>
-        <p>Лучик не просит имя, почту и фото. В игре нет рекламы и покупок.</p>
-        <p>Ответы и звёзды не отправляются на сервер. Голос и мелодии создаются на самом устройстве.</p>
-        <p>Этот раздел закрыт примером, чтобы его не открывали посреди игры.</p>
-        <p className="muted">
-          {platformTitle(platform)}, версия {APP_VERSION}
-        </p>
-      </section>
+      <p className="version">Без рекламы и покупок · {APP_VERSION}</p>
     </main>
   )
 }

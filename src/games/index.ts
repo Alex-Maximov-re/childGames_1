@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import type { GameId, GameProps } from '../types'
 import { ColorGame } from './ColorGame'
 import { ColoringGame } from './ColoringGame'
@@ -41,6 +41,7 @@ export const gameViews: Record<GameId, ComponentType<GameProps>> = {
   ducks: DuckGame,
   tictactoe: TicTacToeGame,
   ships: SeaGame,
+  checkers: lazy(async () => ({default: (await import('./CheckersGame')).CheckersGame})),
   chess: ChessGame,
   wipe: WipeGame,
   run: RunGame,

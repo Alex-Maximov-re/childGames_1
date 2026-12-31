@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import type { ShapeId } from './types'
 
 export function Luchik({ className = 'mascot' }: { className?: string }) {
@@ -45,36 +44,4 @@ export function ShapeArt({ type }: { type: ShapeId }) {
       )}
     </svg>
   )
-}
-
-export const puzzleSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'>
-  <rect width='300' height='300' fill='#8ECAFF'/>
-  <circle cx='230' cy='62' r='34' fill='#FFD15C'/>
-  <ellipse cx='58' cy='58' rx='34' ry='18' fill='#ffffff'/>
-  <circle cx='86' cy='54' r='16' fill='#ffffff'/>
-  <rect x='0' y='190' width='300' height='110' fill='#67C96F'/>
-  <rect x='34' y='156' width='14' height='48' fill='#6B3F2A'/>
-  <circle cx='41' cy='138' r='28' fill='#2F9E4F'/>
-  <polygon points='108,150 160,76 212,150' fill='#E23E57'/>
-  <rect x='118' y='150' width='84' height='80' fill='#FF7A45'/>
-  <rect x='148' y='178' width='24' height='52' fill='#6B3F2A'/>
-  <rect x='128' y='166' width='18' height='18' fill='#FFF3B0'/>
-  <rect x='176' y='166' width='18' height='18' fill='#FFF3B0'/>
-  <rect x='246' y='214' width='8' height='22' fill='#2F9E4F'/>
-  <circle cx='250' cy='208' r='12' fill='#FFD15C'/>
-  <circle cx='250' cy='208' r='5' fill='#E23E57'/>
-</svg>`
-
-export const puzzleArtUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(puzzleSvg)}`
-
-export function sliceStyle(slice: number): CSSProperties {
-  const index = slice - 1
-  const column = index % 3
-  const row = Math.floor(index / 3)
-  return {
-    backgroundImage: `url("${puzzleArtUrl}")`,
-    backgroundSize: '300% 300%',
-    backgroundPosition: `${column * 50}% ${row * 50}%`,
-    backgroundRepeat: 'no-repeat',
-  }
 }

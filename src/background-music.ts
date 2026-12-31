@@ -4,6 +4,13 @@ const backgroundMusicUrl = `${import.meta.env.BASE_URL}background_music.mp3`
 
 class BackgroundMusic {
   private audio: HTMLAudioElement
+  private mutedByGame = false
+
+  muteForGame(muted: boolean): void {
+    this.mutedByGame = muted
+    void this.sync()
+  }
+
   private hidden = false
   private gestured = false
   private token = 0
@@ -28,7 +35,7 @@ class BackgroundMusic {
   }
 
   private shouldPlay(): boolean {
-    return this.gestured && isSound() && !this.hidden && document.visibilityState !== 'hidden'
+    return this.gestured && !this.mutedByGame && isSound() && !this.hidden && document.visibilityState !== 'hidden'
   }
 
   async sync(): Promise<boolean> {

@@ -1,3 +1,8 @@
+import { profiles } from './games/checkers'
+import { cleanSea, type SeaData } from './games/sea'
+import { cleanXO, type XOData } from './games/xo'
+import { modes, scenes } from './games/puzzle'
+import { cleanSeries, type SeriesProgress } from './games/sequence'
 import { cleanEcho, type EchoProgress } from './games/echo'
 import { cleanMemory, type MemoryProgress } from './games/memory'
 import { GAME_IDS, games, progressKey } from './catalog'
@@ -17,6 +22,10 @@ export function setStorageScope(platform: Platform): void {
 }
 
 export type SaveData = {
+  checkers: ReturnType<typeof profiles>
+  sea: Record<"y79"|"y10",SeaData>
+  xo: XOData
+  series: SeriesProgress
   echo: EchoProgress
   memory: MemoryProgress
   favorites: string[]
@@ -27,7 +36,7 @@ export type SaveData = {
 }
 
 function emptySave(): SaveData {
-  return { echo: cleanEcho(), memory: cleanMemory(), favorites: [], recent: null, sound: true, age: null, stars: {} }
+  return { checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), favorites: [], recent: null, sound: true, age: null, stars: {} }
 }
 
 function isAge(value: unknown): value is AgeId {
@@ -39,6 +48,13 @@ function cleanStars(input: unknown): Record<string, number> {
   const source = input as Record<string, unknown>
   const stars: Record<string, number> = {}
   for (const age of AGE_IDS) {
+    if (age === 'y79' || age === 'y10') {
+      modes.forEach((_, mode) => scenes.forEach((_, scene) => {
+        const key = `${age}:puzzle:${mode}:${scene}`
+        const value = source[key]
+        if (value === 1 || value === 2 || value === 3) stars[key] = value
+      }))
+    }
     for (let level = 1; level <= levelCount; level++) {
       const key = `${age}:match3:${level}`
       const value = source[key]
@@ -62,6 +78,10 @@ export function loadSave(): SaveData {
     const keys = games.map(game => progressKey(game.age, game.id))
     const favorites = Array.isArray(parsed.favorites) ? new Set(parsed.favorites) : new Set()
     return {
+      checkers: profiles(parsed.checkers),
+      sea: {y79:cleanSea(parsed.sea?.y79),y10:cleanSea(parsed.sea?.y10)},
+      xo: cleanXO(parsed.xo),
+      series: cleanSeries(parsed.series),
       echo: cleanEcho(parsed.echo),
       memory: cleanMemory(parsed.memory),
       favorites: keys.filter(key => favorites.has(key)),

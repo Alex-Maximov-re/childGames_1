@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ages, games, gameKey, type GameInfo } from './catalog'
 import { gameViews } from './games'
 import { setBackListener, usePlatform } from './platform'
@@ -130,14 +130,15 @@ export function App() {
     )
   }
 
+  const fullScreen = ['memory', 'echo', 'odd', 'sequence', 'puzzle', 'tictactoe', 'ships', 'checkers'].includes(screen.id)
   return (
     <>
       <div className="bg-blobs" aria-hidden="true"><span /><span /><span /></div>
       <div className="frame" data-age={screen.age} data-platform={platform}>
         <NativeDragStars />
-        {screen.id !== 'memory' && screen.id !== 'echo' && <Nav place={screen.age} onHome={home} onAge={choose} onAll={() => choose('all')}
+        {!fullScreen && <Nav place={screen.age} onHome={home} onAge={choose} onAll={() => choose('all')}
           onParents={() => setScreen({ name: 'gate' })} onNews={() => setScreen({ name: 'news' })} />}
-        <div className={screen.id === 'memory' || screen.id === 'echo' ? 'memory-app' : 'app'}>
+        <div className={fullScreen ? 'memory-app' : 'app'}>
           <Guard key={loc}>
             <PlayScreen age={screen.age} id={screen.id} nonce={nonce}
               onExit={() => setScreen(screen.from)}
@@ -172,7 +173,9 @@ function PlayScreen({
   const next = upcoming
     ? { title: upcoming.title, emoji: upcoming.emoji, onGo: () => onNext(upcoming.id) }
     : undefined
-  return <View key={nonce} age={age} onExit={onExit} onReplay={onReplay} next={next} />
+  return <Suspense fallback={<div className="panel" role="status">Загружаем игру…</div>}>
+    <View key={nonce} age={age} onExit={onExit} onReplay={onReplay} next={next} />
+  </Suspense>
 }
 
 class Guard extends Component<{ children: ReactNode }, { hasError: boolean }> {

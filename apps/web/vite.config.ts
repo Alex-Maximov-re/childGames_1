@@ -26,6 +26,7 @@ export default defineConfig({
   },
   preview: { host: true, port: 4173, strictPort: true },
   build: {
+    rollupOptions: { output: { manualChunks: { react: ['react', 'react-dom'] } } },
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,
     target: 'es2020',

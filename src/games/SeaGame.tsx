@@ -1,715 +1,294 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
-import { playBad, playGood, playTap } from '../sound'
-import { cx } from '../text'
-import type { GameProps, StarScore } from '../types'
-import { DragStars, Finish, Shell, useSpeak } from '../ui'
-import {
-  LETTERS,
-  allSunk,
-  applyShot,
-  canPlace,
-  chooseShot,
-  dockShip,
-  freshSea,
-  makeFleet,
-  placeShip,
-  randomFleet,
-  rotateShip,
-  shipAt,
-  sunkCount,
-  type Dir,
-  type Sea,
-  type Ship,
-} from './sea'
+import { useEffect, useState, type ReactNode } from 'react'
+import { progressKey } from '../catalog'
+import { useSave } from '../save'
+import { playBad, playGood, playTap, playWin } from '../sound'
+import type { GameProps } from '../types'
+import { Stars, useSpeak } from '../ui'
+import { afloat, fill, levels, medals, progress, sizes, summary, water, worlds,
+  type Battle, type SeaEvent, type Water } from './sea'
+import { exercise, lessons, topics } from './seaSchool'
+import { art, Board, Boat, Header, Placement, Sun } from './SeaBoard'
+import { SeaFight } from './SeaFight'
+import { useAmbience } from './SeaEffects'
+import './sea.css'
 
-const SEG = 28
-const PAD = 4
+const modes=['С Лучиком','Вдвоём','Морская академия','Морские задания']
+const captions=['Три уровня сложности','На одном телефоне','10 уроков','30 головоломок']
+const areas=['Маленькая бухта','Большое море','Открытый океан']
+const descriptions=['Часто стреляет наугад','Ищет корабль рядом с попаданием','Просчитывает, где поместится корабль']
+const iconNames=['Два капитана','Учебник','Карта','Матрос','Капитан','Адмирал','Кубок','Сундук','Компас']
 
-type Turn = 'player' | 'cpu' | 'hold'
-type Preview = { cells: Array<{ r: number; c: number }>; ok: boolean }
-type Drag = {
-  id: string
-  pointerId: number
-  dir: Dir
-  grab: number
-  len: number
-  moved: boolean
-  x: number
-  y: number
-  x0: number
-  y0: number
+function Icon({id}:{id:number}){
+  return <span aria-label={iconNames[id]} className={'picto p'+id} style={{backgroundImage:art('icons'),
+    backgroundPosition:id%3*50+'% '+(id>5?98:id>2?47:0)+'%'}}/>
 }
-type Flash = { side: 'player' | 'enemy'; r: number; c: number }
-
-function ghostPos(dir: Dir, grab: number, clientX: number, clientY: number) {
-  const along = PAD + grab * SEG + SEG / 2
-  const cross = PAD + SEG / 2
-  return {
-    x: clientX - (dir === 'h' ? along : cross),
-    y: clientY - (dir === 'v' ? along : cross),
-  }
+function Card({icon,title,text,click}:{icon:ReactNode;title:string;text:string;click:()=>void}){
+  return <button className="card" onClick={click}>{icon}<span>{title}<small>{text}</small></span><b>›</b></button>
+}
+function Stats({rows}:{rows:[string,string|number][]}){
+  return <div className="paper">{rows.map(([label,value])=>
+    <div key={label} className="kpi">{label}<b>{value}</b></div>)}</div>
 }
 
-function covered(row: number, col: number, dir: Dir, len: number): Array<{ r: number; c: number }> {
-  const cells: Array<{ r: number; c: number }> = []
-  for (let index = 0; index < len; index += 1) {
-    const r = dir === 'h' ? row : row + index
-    const c = dir === 'h' ? col + index : col
-    if (r >= 0 && r < 10 && c >= 0 && c < 10) cells.push({ r, c })
+function School({lesson,index,world,back,pass,advance}:{lesson:boolean;index:number;world:number;back:()=>void;pass:()=>void;advance:()=>void}){
+  const task=exercise(lesson,index)
+  const [hint,show]=useState(false)
+  const [answer,set]=useState(-1)
+  const [wrong,miss]=useState(false)
+  const done=answer>=0
+  const prompt=done?'Верно!':wrong?'Попробуй ещё раз':task.text
+  useSpeak(prompt)
+  const board=task.board
+  if(done){
+    if(task.ship) board.ships.push({...task.ship,start:answer})
+    else if(task.rotate) board.ships[0].vertical=true
+    else if(task.solution) for(const i of task.solution) board.marks[i]='sunk'
+    else if(!task.orientation && !board.ships.length) board.marks[answer]='hit'
   }
-  return cells
-}
-
-function samePreview(a: Preview | null, b: Preview | null): boolean {
-  if (a === b) return true
-  if (!a || !b || a.ok !== b.ok || a.cells.length !== b.cells.length) return false
-  return a.cells.every((cell, index) => cell.r === b.cells[index].r && cell.c === b.cells[index].c)
-}
-
-function afloat(sea: Sea): number {
-  return sea.ships.length - sunkCount(sea)
-}
-
-export function SeaGame({ age, onExit, onReplay, next }: GameProps) {
-  const [ships, setShips] = useState<Ship[]>(() => makeFleet('you'))
-  const [phase, setPhase] = useState<'place' | 'fight'>('place')
-  const [player, setPlayer] = useState<Sea | null>(null)
-  const [enemy, setEnemy] = useState<Sea | null>(null)
-  const [turn, setTurn] = useState<Turn>('player')
-  const [note, setNote] = useState('')
-  const [hint, setHint] = useState('')
-  const [winner, setWinner] = useState<'player' | 'cpu' | null>(null)
-  const [volley, setVolley] = useState(0)
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [dragMoved, setDragMoved] = useState(false)
-  const [shake, setShake] = useState(false)
-  const [flash, setFlash] = useState<Flash | null>(null)
-  const boardRef = useRef<HTMLDivElement>(null)
-  const ghostRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<Drag | null>(null)
-  const shipsRef = useRef(ships)
-  const playerRef = useRef(player)
-  const turnRef = useRef(turn)
-  const hintTimer = useRef(0)
-  const endTimer = useRef(0)
-  const shakeTimer = useRef(0)
-  shipsRef.current = ships
-  playerRef.current = player
-  turnRef.current = turn
-
-  const placed = ships.filter((ship) => ship.row != null).length
-  const ready = placed === ships.length
-  const spoken = winner ? '' : phase === 'place' ? 'Расставь корабли на своём поле' : 'Стреляй по клеткам компьютера'
-  useSpeak(spoken)
-
-  const endDragRef = useRef<(x: number, y: number) => void>(() => {})
-
-  function showHint(text: string) {
-    setHint(text)
-    window.clearTimeout(hintTimer.current)
-    if (text) hintTimer.current = window.setTimeout(() => setHint(''), 1700)
-  }
-
-  function reject(text: string) {
-    playBad()
-    showHint(text)
-    setShake(true)
-    window.clearTimeout(shakeTimer.current)
-    shakeTimer.current = window.setTimeout(() => setShake(false), 480)
-  }
-
-  function closeAs(result: 'player' | 'cpu') {
-    setTurn('hold')
-    setNote(result === 'player' ? 'Все корабли компьютера потоплены' : 'Все твои корабли потоплены')
-    window.clearTimeout(endTimer.current)
-    endTimer.current = window.setTimeout(() => setWinner(result), 900)
-  }
-
-  function cellUnder(x: number, y: number): { r: number; c: number } | null {
-    const board = boardRef.current
-    if (!board) return null
-    const boardRect = board.getBoundingClientRect()
-    if (x < boardRect.left || y < boardRect.top || x > boardRect.right || y > boardRect.bottom) return null
-    const origin = board.querySelector<HTMLElement>('[data-r="0"][data-c="0"]')
-    const across = board.querySelector<HTMLElement>('[data-r="0"][data-c="1"]')
-    const down = board.querySelector<HTMLElement>('[data-r="1"][data-c="0"]')
-    if (!origin || !across || !down) return null
-    const rect = origin.getBoundingClientRect()
-    const stepX = across.getBoundingClientRect().left - rect.left
-    const stepY = down.getBoundingClientRect().top - rect.top
-    if (stepX <= 0 || stepY <= 0) return null
-    const c = Math.round((x - (rect.left + rect.width / 2)) / stepX)
-    const r = Math.round((y - (rect.top + rect.height / 2)) / stepY)
-    if (r < 0 || c < 0 || r > 9 || c > 9) return null
-    return { r, c }
-  }
-
-  function originAt(x: number, y: number, drag: Drag): { row: number; col: number } | null {
-    const cell = cellUnder(x, y)
-    if (!cell) return null
-    return {
-      row: drag.dir === 'v' ? cell.r - drag.grab : cell.r,
-      col: drag.dir === 'h' ? cell.c - drag.grab : cell.c,
-    }
-  }
-
-  function previewAt(x: number, y: number, drag: Drag): Preview | null {
-    const origin = originAt(x, y, drag)
-    if (!origin) return null
-    const cells = covered(origin.row, origin.col, drag.dir, drag.len)
-    const inside = cells.length === drag.len
-    const ok = inside && canPlace(shipsRef.current, drag.id, origin.row, origin.col, drag.dir, drag.len)
-    return { cells, ok }
-  }
-
-  endDragRef.current = (x, y) => {
-    const drag = dragRef.current
-    dragRef.current = null
-    setDragId(null)
-    setDragMoved(false)
-    setPreview(null)
-    if (!drag) return
-    const current = shipsRef.current
-    const ship = current.find((item) => item.id === drag.id)
-    if (!ship) return
-    if (!drag.moved) {
-      const turned = rotateShip(current, ship.id, drag.grab)
-      if (!turned) {
-        reject('Так корабль не поворачивается')
-        return
-      }
-      playTap()
-      setShips(turned)
-      setHint('')
-      return
-    }
-    const origin = originAt(x, y, drag)
-    if (!origin) {
-      if (ship.row != null) {
-        playTap()
-        setShips(dockShip(current, ship.id))
-        setHint('')
-      }
-      return
-    }
-    const next = placeShip(current, ship.id, origin.row, origin.col, drag.dir)
-    if (!next) {
-      reject('Корабли не касаются друг друга и не выходят за поле')
-      return
-    }
-    playTap()
-    setHint('')
-    setShips(next)
-  }
-
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      const drag = dragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) return
-      const pos = ghostPos(drag.dir, drag.grab, event.clientX, event.clientY)
-      drag.x = pos.x
-      drag.y = pos.y
-      if (ghostRef.current) ghostRef.current.style.transform = `translate(${pos.x}px, ${pos.y}px)`
-      const distance = Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0)
-      if (!drag.moved && distance > 8) {
-        drag.moved = true
-        setDragMoved(true)
-      }
-      if (!drag.moved) return
-      const next = previewAt(event.clientX, event.clientY, drag)
-      setPreview((current) => (samePreview(current, next) ? current : next))
-    }
-    const up = (event: PointerEvent) => {
-      const drag = dragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) return
-      endDragRef.current(event.clientX, event.clientY)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-      window.clearTimeout(hintTimer.current)
-      window.clearTimeout(endTimer.current)
-      window.clearTimeout(shakeTimer.current)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (phase !== 'fight' || turn !== 'cpu' || winner) return
-    const id = window.setTimeout(() => {
-      const current = playerRef.current
-      if (!current || turnRef.current !== 'cpu') return
-      const shot = chooseShot(current)
-      if (!shot) {
-        setTurn('player')
-        return
-      }
-      const applied = applyShot(current, shot.r, shot.c)
-      if (!applied) {
-        setTurn('player')
-        return
-      }
-      setPlayer(applied.sea)
-      setFlash({ side: 'player', r: shot.r, c: shot.c })
-      if (allSunk(applied.sea)) {
-        playBad()
-        closeAs('cpu')
-        return
-      }
-      if (applied.result === 'miss') {
-        playGood()
-        setNote('Компьютер промахнулся. Твой ход')
-        setTurn('player')
-        return
-      }
+  function tap(i:number) {
+    if(done) return
+    if(!task.answers.includes(i)){
+      miss(true)
       playBad()
-      setNote(applied.result === 'sunk' ? 'Твой корабль потоплен. Компьютер стреляет ещё' : 'Компьютер попал и стреляет ещё')
-      setVolley((value) => value + 1)
-    }, 700)
-    return () => window.clearTimeout(id)
-  }, [phase, turn, winner, volley])
-
-  function beginDrag(event: ReactPointerEvent<HTMLElement>, ship: Ship, grab: number) {
-    if (phase !== 'place') return
-    if (dragRef.current) {
-      dragRef.current = null
-      setDragId(null)
-      setDragMoved(false)
-      setPreview(null)
-    }
-    const pos = ghostPos(ship.dir, grab, event.clientX, event.clientY)
-    dragRef.current = {
-      id: ship.id,
-      pointerId: event.pointerId,
-      dir: ship.dir,
-      grab,
-      len: ship.len,
-      moved: false,
-      x: pos.x,
-      y: pos.y,
-      x0: event.clientX,
-      y0: event.clientY,
-    }
-    setDragId(ship.id)
-    setDragMoved(false)
-  }
-
-  function shoot(r: number, c: number) {
-    if (turn !== 'player' || !enemy) return
-    const applied = applyShot(enemy, r, c)
-    if (!applied) return
-    setEnemy(applied.sea)
-    setFlash({ side: 'enemy', r, c })
-    if (applied.result === 'miss') playBad()
-    else playGood()
-    if (allSunk(applied.sea)) {
-      setNote(applied.result === 'sunk' ? 'Корабль потоплен!' : 'Попадание!')
-      closeAs('player')
       return
     }
-    if (applied.result === 'miss') {
-      setNote('Мимо. Ходит компьютер')
-      setTurn('cpu')
-      return
-    }
-    setNote(applied.result === 'sunk' ? 'Корабль потоплен! Стреляй ещё' : 'Попадание! Стреляй ещё')
+    set(i)
+    playGood()
+    pass()
   }
-
-  function startFight() {
-    if (!ready) return
-    setPlayer(freshSea(ships))
-    setEnemy(freshSea(randomFleet('cpu')))
-    setPhase('fight')
-    setTurn('player')
-    setNote('')
-    setHint('')
-    setFlash(null)
-  }
-
-  const prompt =
-    phase === 'place' ? 'Расставь корабли' : turn === 'cpu' ? 'Компьютер стреляет…' : note || 'Твой выстрел'
-  const drag = dragId ? ships.find((ship) => ship.id === dragId) ?? null : null
-  const stars: StarScore = winner === 'player' ? 3 : 1
-
-  return (
-    <Shell
-      title="Морской бой"
-      onExit={onExit}
-      onRestart={winner ? undefined : onReplay}
-      meta={
-        <span className="meta">
-          {phase === 'place' ? `На поле ${placed} из ${ships.length}` : enemy ? `Потоплено ${sunkCount(enemy)} из ${enemy.ships.length}` : ''}
-        </span>
-      }
-    >
-      {winner && player && enemy ? (
-        <Finish
-          age={age}
-          gameId="ships"
-          stars={stars}
-          detail={`Ты потопил ${sunkCount(enemy)} из ${enemy.ships.length}. Компьютер потопил ${sunkCount(player)} из ${player.ships.length}.`}
-          onReplay={onReplay}
-          onExit={onExit}
-          next={next}
-        />
-      ) : (
-        <div className="sea">
-          <p className="prompt sea-prompt" aria-live="polite">
-            {prompt}
-          </p>
-          <p className="hint">
-            {phase === 'place'
-              ? hint || 'Перетащи корабль на поле. Нажми на него, чтобы повернуть.'
-              : 'Попадание даёт ещё выстрел. Вокруг потопленного корабля клетки закрашиваются сами.'}
-          </p>
-          {phase === 'place' ? (
-            <>
-              <p className="sea-caption">Твоё поле</p>
-              <SeaBoard
-                boardRef={boardRef}
-                ships={ships}
-                shots={null}
-                preview={preview}
-                hiddenId={dragMoved ? dragId : null}
-                mode="place"
-                flash={null}
-                shake={shake}
-                onGrab={beginDrag}
-              />
-              <div className="sea-dock">
-                {ships
-                  .filter((ship) => ship.row == null)
-                  .map((ship) => (
-                    <ShipToken
-                      key={ship.id}
-                      ship={ship}
-                      dragging={dragId === ship.id}
-                      onPointerDown={(event) => {
-                        const target = event.currentTarget.getBoundingClientRect()
-                        const local = ship.dir === 'h' ? event.clientX - target.left : event.clientY - target.top
-                        const grab = Math.max(0, Math.min(ship.len - 1, Math.floor((local - PAD) / SEG)))
-                        beginDrag(event, ship, grab)
-                      }}
-                    />
-                  ))}
-              </div>
-              <div className="sea-actions">
-                <button type="button" className="btn primary" disabled={!ready} onClick={startFight}>
-                  В бой
-                </button>
-              </div>
-            </>
-          ) : (
-            player &&
-            enemy && (
-              <>
-                <p className="sea-caption">Поле компьютера · осталось {afloat(enemy)}</p>
-                <SeaBoard
-                  ships={null}
-                  shots={enemy.shots}
-                  preview={null}
-                  hiddenId={null}
-                  mode="aim"
-                  flash={flash?.side === 'enemy' ? flash : null}
-                  shake={false}
-                  onShoot={turn === 'player' ? shoot : undefined}
-                />
-                <p className="sea-caption">Твои корабли · осталось {afloat(player)}</p>
-                <SeaBoard
-                  ships={player.ships}
-                  shots={player.shots}
-                  preview={null}
-                  hiddenId={null}
-                  mode="own"
-                  compact
-                  flash={flash?.side === 'player' ? flash : null}
-                  shake={false}
-                />
-              </>
-            )
-          )}
-          {drag && dragMoved && dragRef.current && (
-            <div
-              ref={ghostRef}
-              className={cx('sea-ghost', 'sea-token', drag.dir)}
-              style={{ transform: `translate(${dragRef.current.x}px, ${dragRef.current.y}px)` }}
-            >
-              <ShipPicture len={drag.len} dir={drag.dir} />
-              <DragStars />
-            </div>
-          )}
-        </div>
-      )}
-    </Shell>
-  )
-}
-
-function hullPath(len: number): string {
-  if (len <= 1) {
-    return 'M 16 50 C 26 20 52 14 70 22 C 88 28 92 40 92 50 C 92 60 88 72 70 78 C 52 86 26 80 16 50 Z'
-  }
-  const w = len * 100
-  return [
-    'M 6 50',
-    'C 30 16 62 12 96 18',
-    `L ${w - 24} 18`,
-    `Q ${w - 8} 18 ${w - 8} 34`,
-    `L ${w - 8} 66`,
-    `Q ${w - 8} 82 ${w - 24} 82`,
-    'L 96 82',
-    'C 62 88 30 84 6 50',
-    'Z',
-  ].join(' ')
-}
-
-function deckPath(len: number): string {
-  const w = len * 100
-  return [
-    'M 42 50',
-    'C 58 32 86 30 112 34',
-    `L ${w - 36} 34`,
-    `Q ${w - 24} 40 ${w - 24} 50`,
-    `Q ${w - 24} 60 ${w - 36} 66`,
-    'L 112 66',
-    'C 86 70 58 68 42 50',
-    'Z',
-  ].join(' ')
-}
-
-function ShipPicture({
-  len,
-  dir,
-  hits,
-  sunk = false,
-  fill = false,
-}: {
-  len: number
-  dir: Dir
-  hits?: boolean[]
-  sunk?: boolean
-  fill?: boolean
-}) {
-  const w = len * 100
-  const hull = sunk ? '#5d6b7c' : '#1d6d98'
-  const deck = sunk ? '#d5dbe2' : '#e7f6ff'
-  const cabin = sunk ? '#eef1f4' : '#fff8ee'
-  const cabinLine = sunk ? '#c5ccd4' : '#e4d0aa'
-  const funnel = sunk ? '#9aa3ad' : '#ff6b4a'
-  const ink = sunk ? '#3e4a5a' : '#154e70'
-  const cabinW = len >= 4 ? 52 : len === 1 ? 26 : 40
-  const cabinX = len === 1 ? 56 : w - 30 - cabinW
-  const horizontal = dir === 'h'
-  return (
-    <svg
-      className="sea-art"
-      viewBox={horizontal ? `0 0 ${w} 100` : `0 0 100 ${w}`}
-      width={fill ? undefined : horizontal ? SEG * len : SEG}
-      height={fill ? undefined : horizontal ? SEG : SEG * len}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <g transform={horizontal ? undefined : 'translate(100 0) rotate(90)'}>
-        <path d={hullPath(len)} fill="rgba(21, 60, 86, 0.22)" transform="translate(0 3)" />
-        <path d={hullPath(len)} fill={hull} stroke={ink} strokeWidth="4" strokeLinejoin="round" />
-        {len > 1 && <path d={deckPath(len)} fill={deck} />}
-        <path d="M 24 50 H 48" stroke="white" strokeWidth="4" strokeLinecap="round" />
-        {len >= 3 && (
-          <>
-            <circle cx="108" cy="50" r="12" fill={deck} stroke={ink} strokeWidth="3" />
-            <circle cx="108" cy="50" r="4" fill={ink} />
-          </>
-        )}
-        {len >= 4 && (
-          <rect x={cabinX - 70} y="36" width="28" height="28" rx="8" fill={cabin} stroke={cabinLine} strokeWidth="3" />
-        )}
-        {len >= 2 && <rect x={cabinX - 22} y="39" width="14" height="22" rx="4" fill={funnel} />}
-        <rect x={cabinX} y="32" width={cabinW} height="36" rx="8" fill={cabin} stroke={cabinLine} strokeWidth="3" />
-        <rect x={cabinX + 7} y="40" width={Math.max(10, cabinW - 16)} height="10" rx="3" fill="#7ec8ea" />
-        {hits?.map((hit, index) =>
-          hit ? (
-            <g key={index}>
-              <circle cx={index * 100 + 50} cy="50" r="16" fill={sunk ? 'rgba(255,255,255,0.28)' : '#ff7a4a'} />
-              <path
-                d={`M ${index * 100 + 40} 40 L ${index * 100 + 60} 60 M ${index * 100 + 60} 40 L ${index * 100 + 40} 60`}
-                fill="none"
-                stroke="white"
-                strokeWidth="5"
-                strokeLinecap="round"
-              />
-            </g>
-          ) : null,
-        )}
-      </g>
-    </svg>
-  )
-}
-
-function shipDamage(ship: Ship, shots: Sea['shots'] | null): { hits: boolean[]; sunk: boolean } {
-  const hits: boolean[] = []
-  let sunk = shots != null
-  for (let index = 0; index < ship.len; index += 1) {
-    const r = ship.dir === 'h' ? (ship.row as number) : (ship.row as number) + index
-    const c = ship.dir === 'h' ? (ship.col as number) + index : (ship.col as number)
-    const mark = shots?.[r]?.[c] ?? null
-    hits.push(mark === 'hit' || mark === 'sunk')
-    if (mark !== 'sunk') sunk = false
-  }
-  return { hits, sunk }
-}
-
-function ShipToken({
-  ship,
-  dragging,
-  onPointerDown,
-}: {
-  ship: Ship
-  dragging: boolean
-  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
-}) {
-  const name = ship.len === 1 ? 'Корабль из 1 клетки' : `Корабль из ${ship.len} клеток`
-  return (
-    <button
-      type="button"
-      className={cx('sea-token', ship.dir, dragging && 'dragging')}
-      aria-label={name}
-      onPointerDown={onPointerDown}
-    >
-      <ShipPicture len={ship.len} dir={ship.dir} />
-    </button>
-  )
-}
-
-function SeaBoard({
-  ships,
-  shots,
-  preview,
-  hiddenId,
-  mode,
-  flash,
-  shake,
-  compact,
-  onGrab,
-  onShoot,
-  boardRef,
-}: {
-  ships: Ship[] | null
-  shots: Sea['shots'] | null
-  preview: Preview | null
-  hiddenId: string | null
-  mode: 'place' | 'own' | 'aim'
-  flash: { r: number; c: number } | null
-  shake: boolean
-  compact?: boolean
-  onGrab?: (event: ReactPointerEvent<HTMLButtonElement>, ship: Ship, index: number) => void
-  onShoot?: (r: number, c: number) => void
-  boardRef?: Ref<HTMLDivElement>
-}) {
-  const previewKey = new Set(preview?.cells.map((cell) => `${cell.r},${cell.c}`) ?? [])
-  const nodes: ReactNode[] = [
-    <div key="corner" className="sea-label" />,
-    ...Array.from({ length: 10 }, (_, col) => (
-      <div key={`n${col}`} className="sea-label">
-        {col + 1}
-      </div>
-    )),
-  ]
-  for (let r = 0; r < 10; r += 1) {
-    nodes.push(
-      <div key={`l${r}`} className="sea-label">
-        {LETTERS[r]}
-      </div>,
-    )
-    for (let c = 0; c < 10; c += 1) {
-      const found = ships ? shipAt(ships, r, c) : null
-      const hidden = Boolean(found && found.ship.id === hiddenId)
-      const mark = shots?.[r]?.[c] ?? null
-      const aimed = previewKey.has(`${r},${c}`)
-      const covered = Boolean(found && !hidden && (mode !== 'aim' || shipDamage(found.ship, shots).sunk))
-      const label = `${LETTERS[r]}${c + 1}`
-      const className = cx(
-        'sea-cell',
-        aimed && (preview?.ok ? 'preview-ok' : 'preview-bad'),
-        !covered && mark === 'miss' && 'miss',
-        !covered && mark === 'hit' && 'hit',
-        !covered && mark === 'sunk' && 'sunk',
-        mark === 'block' && 'block',
-        mode === 'aim' && !mark && 'aim',
-        flash?.r === r && flash.c === c && 'flash',
-      )
-      const body = (
-        <>
-          {!covered && mark === 'miss' && <i className="sea-dot" />}
-          {!covered && (mark === 'hit' || mark === 'sunk') && <span className="sea-cross">✕</span>}
-        </>
-      )
-      if (mode === 'place' && found && !hidden && onGrab) {
-        nodes.push(
-          <button
-            key={`${r}-${c}`}
-            type="button"
-            data-r={r}
-            data-c={c}
-            className={className}
-            aria-label={`${label}, корабль`}
-            onPointerDown={(event) => onGrab(event, found.ship, found.index)}
-          >
-            {body}
-          </button>,
-        )
-      } else if (mode === 'aim' && !mark && onShoot) {
-        nodes.push(
-          <button
-            key={`${r}-${c}`}
-            type="button"
-            data-r={r}
-            data-c={c}
-            className={className}
-            aria-label={`${label}, выстрел`}
-            onClick={() => onShoot(r, c)}
-          >
-            {body}
-          </button>,
-        )
-      } else {
-        nodes.push(
-          <div key={`${r}-${c}`} data-r={r} data-c={c} className={className}>
-            {body}
-          </div>,
-        )
-      }
-    }
-  }
-  const floats = (ships ?? []).filter((ship) => {
-    if (ship.row == null || ship.col == null || ship.id === hiddenId) return false
-    if (mode === 'aim') return shipDamage(ship, shots).sunk
-    return true
-  })
-  return (
-    <div ref={boardRef} className={cx('sea-board', compact && 'compact', shake && 'shake')}>
-      {nodes}
-      <div className="sea-layer">
-      {floats.map((ship) => {
-        const row = ship.row as number
-        const col = ship.col as number
-        const damage = shipDamage(ship, shots)
-        return (
-          <div
-            key={ship.id}
-            className="sea-float"
-            style={{
-              gridColumn: `${col + 2} / span ${ship.dir === 'h' ? ship.len : 1}`,
-              gridRow: `${row + 2} / span ${ship.dir === 'v' ? ship.len : 1}`,
-            }}
-          >
-            <ShipPicture len={ship.len} dir={ship.dir} hits={damage.hits} sunk={damage.sunk} fill />
-          </div>
-        )
-      })}
-      </div>
+  return <>
+    <Header back={back} mood={done?2:wrong?6:3}/>
+    <h1>{lesson?'Морская академия':'Морские задания'}</h1>
+    <div className="status">{index+1} из {lesson?10:30} · {task.title}</div>
+    <Board world={world} board={board} select={task.rotate||task.orientation||done?undefined:tap}
+      axis={task.axis} hint={!done&&!task.orientation&&(hint||task.axis!=null)?task.answers[0]:undefined}/>
+    <div className="paper" role="status">{prompt}
+      {task.ship&&!done && <Boat world={world} len={task.ship.len}/>}
     </div>
-  )
+    {done?<button className="wide tag gold" onClick={advance}>{!lesson&&index===29?'К заданиям':'Дальше →'}</button>:
+      task.rotate?<button className="wide tag gold" onClick={()=>tap(14)}>↻ Повернуть</button>:
+      task.orientation?<footer>{['Горизонтально','Вертикально'].map((text,i)=>
+        <button key={text} className="tag" onClick={()=>tap(i)}>{text}</button>)}</footer>:
+      <button className="wide tag gold" onClick={()=>{show(true);miss(false);playTap()}}>💡 Подсказка</button>}
+  </>
+}
+
+type Page='menu'|'world'|'size'|'level'|'format'|'place'|'handoff'|'fight'|'finish'|'badges'|'stats'|'list'|'school'|'replace'|'leave'
+
+export function SeaGame({age,onExit,next}:GameProps) {
+  const {save,recordSea,record}=useSave()
+  const data=save.sea[age==='y79'?'y79':'y10']
+  const [page,go]=useState<Page>('menu')
+  const [mode,setMode]=useState(0)
+  const [world,setWorld]=useState(0)
+  const [n,setN]=useState(age==='y79'?6:10)
+  const [level,setLevel]=useState(0)
+  const [index,step]=useState(0)
+  const [game,update]=useState<Battle>()
+  const [first,storeFirst]=useState<Water>()
+  const [series,setSeries]=useState(false)
+  const [score,points]=useState([0,0])
+  const [earned,notify]=useState<number[]>([])
+  const [badge,focus]=useState(0)
+  const [previous,remember]=useState<Page>('menu')
+  const duo=mode===1,lesson=mode===2
+  const starter=series?(score[0]+score[1])%2:0
+  const over=series&&score.includes(3)
+  const completed=lesson?data.learned:data.solved
+  const total=lesson?10:30
+  const theme=['menu','world','badges','stats'].includes(page)?0:world
+  useAmbience(world,save.sound && (page==='place'||page==='fight'))
+  const winner=game && !afloat(game.boards[1]).length?0:1
+  const result=game && summary(game.boards[duo?1-winner:1])
+  const boardSize=game?.boards[0].ships.length??0
+  const reward=duo||winner===0?3:result&&result.sunk*2>=boardSize?2:1
+  useEffect(()=>{window.scrollTo(0,0)},[page,index])
+  useSpeak(page==='menu'?'Привет, капитан!':page==='finish'?(winner===0||duo?'Отличная победа, капитан!':'Ещё немного, капитан!'):
+    page==='handoff'?'Передай телефон игроку '+((game?.turn??1)+1):'')
+
+  function recordEvent(event:SeaEvent){
+    const fresh=progress(data,event).badges.filter(i=>!data.badges.includes(i))
+    if(fresh.length) notify(a=>[...a,...fresh])
+    recordSea(age,event)
+  }
+  function menu(){
+    update(undefined)
+    storeFirst(undefined)
+    go('menu')
+  }
+  function back(){
+    if(page==='menu') return onExit()
+    if(duo && ['fight','place','handoff'].includes(page)){
+      remember(page)
+      go('leave')
+      return
+    }
+    if(page==='fight') return menu()
+    if(page==='finish') return lesson?go('list'):menu()
+    const route:Partial<Record<Page,Page>>={
+      size:'world',level:'size',format:'size',list:'world',school:'list',place:lesson?'list':'level',
+      replace:'level',stats:'badges',leave:previous,
+    }
+    go(route[page]??'menu')
+  }
+  function startRound(){
+    storeFirst(undefined)
+    update(undefined)
+    notify([])
+    go('place')
+  }
+  function learn(i:number){
+    step(i)
+    if(lesson&&i===9){setN(6);setLevel(0);startRound()}
+    else go('school')
+  }
+  function place(own:Water){
+    if(duo&&!first){
+      storeFirst(own)
+      go('handoff')
+      return
+    }
+    const battle={world,n,level,boards:first?[first,own]:[own,water(n,fill(n)!)],turn:starter,streak:0,best:0}
+    update(battle)
+    storeFirst(undefined)
+    if(mode===0) recordEvent({kind:'save',game:battle})
+    go(duo && starter===0?'handoff':'fight')
+  }
+  function commit(g:Battle){
+    update(g)
+    if(g.boards.every(b=>afloat(b).length)){
+      if(mode===0) recordEvent({kind:'save',game:g})
+      if(duo && game?.turn!==g.turn) go('handoff')
+      return
+    }
+    const won=!afloat(g.boards[1]).length
+    const stars=duo||won?3:summary(g.boards[1]).sunk*2>=g.boards[1].ships.length?2:1
+    recordEvent({kind:duo?'duo':lesson?'graduate':'solo',game:g})
+    record(progressKey(age,'ships'),stars)
+    if(duo) points(score.map((s,i)=>s+Number(i===(won?0:1))))
+    if(duo||won) playWin()
+    else playGood()
+    go('finish')
+  }
+  function resume(g:Battle){
+    setMode(0);setSeries(false);setWorld(g.world);setN(g.n);setLevel(g.level)
+    notify([]);update(g);go('fight')
+  }
+  return <main className={'naval t'+theme} style={{backgroundImage:art('worlds'),'--mascot':art('sun'+theme)} as React.CSSProperties}>
+    <div className={'naval-panel n-'+page}>
+      {!['fight','school','place','handoff','leave'].includes(page) && <Header back={back} mood={page==='finish'?reward===3?5:6:page==='badges'?7:0}/>}
+      {page==='menu' && <>
+        <h1>Морской бой</h1>
+        {data.saved?<button className="status gold" onClick={()=>resume(data.saved!)}>▶ Продолжить · {worlds[data.saved.world]}</button>:
+          <div className="status">Как будем играть?</div>}
+        {modes.map((text,i)=><Card key={text} title={text} text={captions[i]} icon={i?<Icon id={i-1}/>:<Sun m={2}/>}
+          click={()=>{setMode(i);setSeries(false);points([0,0]);go('world')}}/>)}
+        <button className="tag wide gold" onClick={()=>go('badges')}><Icon id={6}/>Награды и статистика</button>
+      </>}
+      {page==='world' && <>
+        <h1>Выбери мир</h1><div className="status">Куда отправимся?</div>
+        <div className="pair">{worlds.map((title,i)=><button className="world" key={title}
+          onClick={()=>{setWorld(i);go(mode>=2?'list':'size')}}>
+          <div className="land" style={{backgroundImage:art('worlds'),backgroundPosition:i%2*100+'% '+(i<2?5:71)+'%',
+            '--mascot':art('sun'+i)} as React.CSSProperties}><Sun m={1}/><Boat world={i} len={3} unit="14cqw"/></div>
+          {title}
+        </button>)}</div>
+      </>}
+      {page==='size' && <>
+        <h1>Размер поля</h1><div className="status">Сколько кораблей в игре?</div>
+        {sizes.map((size,i)=><Card key={size} title={size+' × '+size}
+          text={areas[i]+' · '+[5,7,10][i]+' кораблей'+(size===(age==='y79'?6:10)?' ★':'')}
+          icon={<div className="sample" style={{gridTemplateColumns:'repeat('+size+',1fr)'}}>
+            {Array.from({length:size*size},(_,k)=><i key={k} className={[size+1,size+2,size+3,size*3+4,size*4+4,size*4+1].includes(k)?'filled':''}/>)}
+          </div>} click={()=>{setN(size);go(duo?'format':'level')}}/>)}
+      </>}
+      {page==='level' && <>
+        <h1>Игра с Лучиком</h1><div className="status">Выбери сложность</div>
+        {levels.map((text,i)=><Card key={text} title={text} text={descriptions[i]} icon={<Icon id={3+i}/>}
+          click={()=>{setLevel(i);if(data.saved) go('replace');else startRound()}}/>)}
+      </>}
+      {page==='replace' && <>
+        <h1>Новая партия?</h1>
+        <div className="paper">Когда начнётся новый бой, он заменит сохранённую партию.</div>
+        <button className="tag wide gold" onClick={()=>resume(data.saved!)}>Продолжить прежнюю</button>
+        <button className="tag wide" onClick={startRound}>Расставить новый флот</button>
+      </>}
+      {page==='format' && <>
+        <h1>Игра вдвоём</h1><div className="hero"><Icon id={0}/></div>
+        {['Одна партия','До трёх побед'].map((text,i)=><Card key={text} title={text} icon={<Icon id={i?6:8}/>}
+          text={i?'Первый ход по очереди':'Потопи весь флот соперника'} click={()=>{setSeries(!!i);startRound()}}/>)}
+      </>}
+      {page==='place' && <Placement n={n} world={world} player={duo?'Флот игрока '+(first?2:1):''} start={place} back={back}/>}
+      {page==='handoff' && <>
+        <h1>Смена капитана</h1>
+        {series && <div className="status">Счёт {score.join(' : ')}</div>}
+        <div className="hero"><Sun m={2}/></div>
+        <div className="paper">Передай телефон игроку {(game?.turn??1)+1}<small>Оба поля скрыты. Открой своё поле, когда телефон будет у тебя.</small></div>
+        <button className="tag wide gold" onClick={()=>go(game?'fight':'place')}>Я игрок {(game?.turn??1)+1} · Открыть</button>
+        <button className="tag wide" onClick={back}>Завершить игру</button>
+      </>}
+      {page==='leave' && <>
+        <h1>Завершить игру?</h1>
+        <div className="paper">Партия вдвоём не сохранится.</div>
+        <button className="tag wide gold" onClick={back}>Продолжить</button>
+        <button className="tag wide" onClick={menu}>В меню</button>
+      </>}
+      {page==='fight' && game && <SeaFight game={game} duo={duo} back={back} commit={commit}/>}
+
+      {page==='finish' && result && <>
+        <h1>{duo?'Игрок '+(winner+1)+' победил!':winner?'Лучик победил':'Победа!'}</h1>
+        <div className="hero"><Sun m={reward===3?7:6}/>
+          {reward===3 && <div className="salute" aria-hidden="true">
+            {world===1?<Icon id={7}/>:['🐬','','🐧','🚀'][world]}
+            <span>✦</span><span>✦</span><span>✦</span>
+          </div>}
+        </div>
+        <div className="status"><Stars value={reward} xl/></div>
+        <div className="paper">{series?(over?'Итог серии ':'Счёт ')+score.join(' : '):reward===3?'Отлично, капитан!':'Ещё немного, капитан!'}</div>
+        <Stats rows={[[duo?'Потоплено победителем':'Потоплено кораблей',result.sunk+' из '+boardSize],['Точность',result.accuracy+'%'],['Выстрелов',result.count]]}/>
+        {earned.length>0&&<div className="paper">🏅 {earned.map(i=>medals[i][1]).join(' · ')}</div>}
+        <button className="tag wide gold" onClick={()=>{if(over||!series) points([0,0]);startRound()}}>
+          {series?over?'Новая серия':'Следующая партия':'Ещё раз'}</button>
+        <footer><button className="tag" onClick={back}>{lesson?'К урокам':'В меню'}</button>
+          {next && <button className="tag" onClick={next.onGo}>{next.title} →</button>}</footer>
+      </>}
+      {page==='list' && <>
+        <h1>{modes[mode]}</h1>
+        <div className="status">Пройдено {completed.length} из {total}</div>
+        <div className={lesson?'lessons':'topics'}>
+          {lesson?lessons.map((text,i)=><button key={text} className={'tag '+(completed.includes(i)?'done':'')} onClick={()=>learn(i)}>
+            {i+1}. {text}{completed.includes(i)?' ✓':''}</button>):
+            topics.map((text,j)=><div className="topic" key={text}>{text}
+              <div>{Array.from({length:5},(_,k)=>{
+                const i=j*5+k
+                return <button key={i} className={'coin '+(completed.includes(i)?'done':'')} onClick={()=>learn(i)}>{i+1}</button>
+              })}</div>
+            </div>)}
+        </div>
+        <button className="tag wide gold" onClick={()=>learn(Math.max(0,Array.from({length:total},(_,i)=>i).findIndex(i=>!completed.includes(i))))}>
+          {completed.length===total?'Сначала':completed.length?'Продолжить':'Начать'}</button>
+      </>}
+      {page==='school' && <School key={index} lesson={lesson} index={index} world={world} back={back}
+        pass={()=>recordEvent({kind:lesson?'lesson':'task',index})}
+        advance={()=>index===total-1?go('list'):learn(index+1)}/>}
+      {page==='badges' && <>
+        <h1>Мои награды</h1><div className="status">Получено {data.badges.length} из 12</div>
+        <div className="badges">{medals.map(([icon,name],i)=><button key={name}
+          aria-pressed={i===badge} className={'badge '+(data.badges.includes(i)?'':'locked')} onClick={()=>focus(i)}>
+          <i>{icon}</i>{name}
+        </button>)}</div>
+        <div className="paper">{medals[badge][2]}</div>
+        <button className="tag wide gold" onClick={()=>go('stats')}>Статистика →</button>
+      </>}
+      {page==='stats' && <>
+        <h1>Статистика</h1><div className="status">Партии с Лучиком</div>
+        <Stats rows={[[ 'Сыграно партий',data.won+data.lost],['Победы',data.won],['Поражения',data.lost],
+          ['Точность',data.shots?Math.round(100*data.hits/data.shots)+'%':'—'],['Потоплено кораблей',data.sunk]]}/>
+        {[data.learned,data.solved].map((a,i)=><div className="paper" key={i}>
+          {modes[2+i]} · {a.length} из {i?30:10}<progress max={i?30:10} value={a.length}/>
+        </div>)}
+        <button className="tag wide gold" onClick={back}>Мои награды</button>
+      </>}
+    </div>
+  </main>
 }

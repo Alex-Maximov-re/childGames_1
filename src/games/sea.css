@@ -1,0 +1,241 @@
+.naval {
+  min-height:100dvh;
+  --room:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:0 0/201% 201% no-repeat;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  color:#142d51;
+  font:900 20px/1.1 Nunito,sans-serif;
+  --edge:#ae571d;
+  --light:#ffce72;
+  --water:#0989bd;
+  --glint:#5de7f5;
+  --line:#fff5cb;
+  --ink:#703b13
+}
+.naval-panel {container-type:inline-size;width:min(100%,max(300px,calc(var(--room)*.485)),590px);padding:4px 0 12px}
+.naval button {border:0;padding:0;touch-action:manipulation;font:inherit}
+.naval button:disabled {cursor:default}
+.naval button:focus-visible {outline:3px solid #ff7e00;outline-offset:-3px}
+.naval.t1 { background-position:100% 0; --edge:#753914; --light:#e29642; --water:#127986; --glint:#5ce4c7; --line:#ffd279; --ink:#fff5d5 }
+.naval.t2 { background-position:0 100%; --edge:#2787b4; --light:#e8ffff; --water:#337fc9; --glint:#91e8ff; --line:white; --ink:#134878 }
+.naval.t3 { background-position:100% 100%; --edge:#41318c; --light:#5561b8; --water:#19144d; --glint:#4676d9; --line:#8bfaff; --ink:white }
+.naval header, .naval footer, .naval .tag, .naval .box, .naval .status, .naval .coin, .naval .logo, .naval .fleet, .naval .dock, .naval .line, .naval .controls, .naval .mid { display:flex; align-items:center; justify-content:center }
+.naval header { margin:5cqw 4cqw 0; gap:2cqw; height:16cqw }
+.naval .coin, .naval .tag, .naval .status, .naval .dock, .naval .fleet { background:linear-gradient(white,#ffefc0); border:.6cqw solid #fffef2; box-shadow:0 1cqw #d58e2a,0 1.8cqw 2cqw #491e1459; border-radius:12cqw }
+.naval .coin { width:11cqw; height:11cqw }
+.naval svg { width:6cqw; height:6cqw; stroke:currentColor; fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round }
+.naval .logo, .naval h1 { font-size:7.8cqw; letter-spacing:-.04em; -webkit-text-stroke:.19em white; paint-order:stroke fill; filter:drop-shadow(0 .7cqw .4cqw #1236) }
+.naval .logo { flex:1; margin-left:4cqw }
+.naval .logo img { width:16cqw }
+.naval h1 { margin:4cqw 0; font:900 8cqw/1.1 Nunito,sans-serif }
+.naval .status { margin:0 auto 4cqw; font-size:4.7cqw; width:fit-content; padding:0 5cqw; height:10cqw; gap:2cqw }
+.naval .tag { width:42cqw; height:12cqw; font-size:4.4cqw; gap:2cqw }
+.naval .gold { background:linear-gradient(#fff885,#ffbb0a) }
+.naval .frame { margin:auto; width:92cqw; height:92cqw; border:1cqw solid var(--line); border-radius:6cqw; background:linear-gradient(135deg,var(--light),var(--edge)); box-shadow:0 1.5cqw var(--edge),0 3cqw 4cqw #1c245782,inset 0 0 0 .6cqw var(--light); position:relative; color:var(--ink); font-size:4cqw }
+.naval.t1 .frame { background:repeating-linear-gradient(0deg,#451b0e22 0 .35cqw,transparent .35cqw 9cqw),linear-gradient(135deg,var(--light),var(--edge)) }
+.naval.t3 .frame { box-shadow:0 0 3cqw #1dfaff,inset 0 0 2cqw #6afcff }
+.naval .grid { position:absolute; inset:7cqw 2.5cqw 2.5cqw 7cqw; background:#c4f7ff; display:grid; grid-template:repeat(var(--n),minmax(0,1fr))/repeat(var(--n),minmax(0,1fr)); border-radius:2cqw; overflow:hidden; box-shadow:0 0 0 .45cqw #fff9 }
+.naval.t3 .grid { background:#75b9ff }
+.naval .axis { position:absolute; display:flex; align-items:center; justify-content:space-around; top:0; left:7cqw; width:80.5cqw; height:7cqw }
+.naval .axis.v { left:0; top:7cqw; height:80.5cqw; width:7cqw; flex-direction:column }
+.naval .box { margin:.16cqw; background:radial-gradient(ellipse at 75% 95%,#ffffff22,transparent 58%),linear-gradient(155deg,var(--glint),var(--water)); border-radius:.9cqw; position:relative }
+.naval .box:nth-child(3n) { filter:brightness(.96) }
+.naval .boat { position:relative; aspect-ratio:var(--len); height:auto; display:block }
+.naval .boat i { display:block; position:absolute; inset:4% 1%; filter:drop-shadow(0 .13em .07em #05284170) }
+.naval .grid .boat { position:absolute; z-index:2; transform-origin:0 0 }
+.naval .rot { transform:translateX(calc(100% / var(--len))) rotate(90deg) }
+.naval .s1 i { filter:drop-shadow(0 0 2px white) drop-shadow(0 0 4px gold) drop-shadow(0 0 7px #ffae00) }
+.naval .s2 i { transform:translateY(-13%) rotate(-5deg); filter:drop-shadow(0 .65em .17em #03284387) }
+.naval .s5 i { filter:grayscale(.7) brightness(.65); opacity:.73 }
+.naval .dmg, .naval .hit:after, .naval .aim:after, .naval .miss:after, .naval .block:after { position:absolute; display:grid; place-items:center; content:""; border-radius:50% }
+.naval .dmg, .naval .hit:after { width:52%; aspect-ratio:1; background:radial-gradient(#ffe44e,#ff6525 57%,#c3240e 61%); border:.4cqw solid #fff9; content:"×"; color:white; font:900 6cqw/.8 Arial; text-shadow:0 1px 3px #a00; box-shadow:0 0 2cqw #ffb000 }
+.naval .dmg { width:calc(52% / var(--len)); top:24%; font-size:1.6em; border-width:2px; box-shadow:0 0 .6em #ffb000 }
+.naval .s5 .dmg { background:#354357c9; box-shadow:none; border-color:#d6ebff; color:#b8dffa }
+.naval .miss:after, .naval .block:after { width:26%; aspect-ratio:1; background:#efffff; box-shadow:0 1px 4px #0f5885 }
+.naval .block { filter:saturate(.45)!important }
+.naval .block:after { width:12%; opacity:.6 }
+.naval .aim:after { width:69%; height:69%; border:.8cqw solid #fff72d; box-shadow:0 0 1cqw #ff8e00; content:'+'; font-size:7cqw; color:#fff72d }
+.naval .dock, .naval .fleet { border-radius:5cqw }
+.naval .controls, .naval footer { margin-top:4cqw; gap:3cqw }
+.naval .go { width:62cqw; font-size:5.1cqw }
+.naval .mid { gap:4cqw; margin:5cqw auto 0 }
+.naval .fleet { width:43cqw; height:34cqw; flex-direction:column; font-size:4.2cqw; gap:1cqw }
+.naval .line { width:90%; justify-content:space-between; padding:0 2cqw; height:7cqw }
+.naval .mini { width:26cqw; aspect-ratio:1; position:relative }
+.naval .mini .grid { inset:0 }
+.naval .mini .box { margin:.08cqw; border-radius:.3cqw }
+.naval .mini .boat { font-size:1.3cqw }
+.naval .sun { display:block; width:100%; aspect-ratio:1; background-image:var(--mascot); background-size:400% 200%; background-repeat:no-repeat; filter:drop-shadow(0 2px 2px #57350038) }
+.naval .logo .sun { width:21cqw; filter:drop-shadow(0 1px 3px #12254885) }
+.naval header { margin-top:6cqw }
+.naval h1 { font-size:7.6cqw; margin:6cqw 0 4cqw }
+.naval .paper, .naval .card, .naval .world, .naval .badge { background:linear-gradient(white,#ffefc7); border:.6cqw solid white; box-shadow:0 1.1cqw #d58e2a,0 2cqw 2.6cqw #35251255; border-radius:5cqw }
+.naval .paper { width:88cqw; margin:5cqw auto; padding:4cqw; font-size:5.2cqw }
+.naval .card { margin:4cqw auto; width:88cqw; height:27cqw; display:flex; align-items:center; text-align:left; gap:3cqw; font-size:5cqw; letter-spacing:-.03em; padding:1.5cqw 3cqw }
+.naval .card b { font:900 8cqw Nunito,sans-serif; margin-left:auto; color:#b56b22 }
+.naval small { display:block; color:#465f78; font:900 3.8cqw/1.18 Nunito,sans-serif; letter-spacing:0; margin-top:1cqw }
+.naval .picto { display:block; width:22cqw; aspect-ratio:1; background: 0 0/300% 300%; flex:none; filter:drop-shadow(0 .8cqw .5cqw #62512e33) }
+.naval .card .sun { width:22cqw; flex:none }
+.naval .card .picto { width:21cqw }
+.naval .wide { width:80cqw; margin:5cqw auto 0; font-size:5cqw; height:13cqw }
+.naval .tag .picto { width:10cqw }
+.naval .pair { display:grid; grid-template-columns:repeat(2,1fr); margin:7cqw 4cqw; gap:4cqw 3cqw }
+.naval .world { overflow:hidden; font-size:4.7cqw; padding-bottom:2cqw; line-height:1.05 }
+.naval .land { height:46cqw; position:relative; background: 0 0/202% 402%; margin-bottom:2cqw }
+.naval .land .boat { position:absolute; top:auto!important; bottom:2cqw; font-size:3cqw }
+.naval .land .sun { position:absolute; top:1cqw; right:1cqw; width:21cqw }
+.naval :is(.n-level,.n-size) .card { height:34cqw; margin:7cqw auto }
+.naval :is(.n-level,.n-size) .card .picto { width:28cqw }
+.naval :is(.n-level,.n-size) .card { font-size:6cqw }
+.naval :is(.n-level,.n-size) .card small { font-size:4.1cqw }
+.naval .sample { width:26cqw; aspect-ratio:1; display:grid; gap:.25cqw; padding:1.1cqw; border-radius:3cqw; background:#0879aa }
+.naval .sample i { border-radius:.5cqw; background:linear-gradient(#83edff,#2abbeb) }
+.naval .sample i.filled { background:linear-gradient(#ffe676,#ff9623) }
+.naval .hero { display:block; margin:7cqw auto 3cqw; width:62cqw; position:relative }
+.naval .hero .picto { width:100% }
+.naval .hero .sun { filter:drop-shadow(0 2cqw 2cqw #291d5266) }
+.naval .axis .lit { background:#ffdf46; border-radius:50%; width:5.5cqw; height:5.5cqw; line-height:5.5cqw; color:#21314b }
+.naval .kpi { display:flex; justify-content:space-between; font-size:4.4cqw; align-items:center; padding:1.7cqw 0; border-bottom:.3cqw solid #eccb87 }
+.naval .kpi:last-child { border:0 }
+.naval .kpi b { font:900 5.3cqw Nunito,Arial,sans-serif; color:#096782 }
+.naval .n-finish .hero { margin:3cqw auto; width:52cqw }
+.naval .n-finish .paper { margin:4cqw auto; padding:2cqw 5cqw }
+.naval .n-finish .wide { margin-top:4cqw }
+.naval .badges { display:grid; grid-template-columns:repeat(3,1fr); gap:3cqw 2cqw; margin:5cqw 3cqw }
+.naval .badge { height:27cqw; display:grid; place-items:center; align-content:center; font-size:3.55cqw; line-height:1.05 }
+.naval .badge i { font-style:normal; font-size:12cqw; line-height:1.3 }
+.naval .badge.locked { background:#dce7ec; color:#4a5b74; box-shadow:0 1cqw #7c9bb1 }
+.naval .badge.locked i { filter:grayscale(1) }
+.naval .p0, .naval .p1, .naval .p2 { clip-path:inset(0 0 7% 0) }
+.naval .p3, .naval .p4, .naval .p5 { clip-path:inset(1% 0 1% 0) }
+.naval .p6, .naval .p7, .naval .p8 { clip-path:inset(0 0 3% 0) }
+.naval .badge { padding:0 1cqw }
+.naval header {margin-top:3cqw}
+.naval .logo .sun {width:18cqw}
+.naval h1 {margin:4cqw 0;font-size:7.3cqw}
+.naval .coin,.naval .sound-button {width:max(41px,11cqw);height:max(41px,11cqw);font-size:6cqw}
+.naval .sound-button {opacity:1;font-size:5cqw;background:linear-gradient(white,#ffefc0);box-shadow:0 1cqw #d58e2a}
+.naval .status {font-size:4.5cqw;min-height:10cqw;height:auto;padding:1.4cqw 4cqw;max-width:96cqw}
+.naval .wide {min-height:43px}
+.naval .world {display:flex;flex-direction:column;align-items:center}
+.naval .land {width:100%}
+.naval .land .boat {left:0}
+.naval .card {margin:3.5cqw auto}
+.naval .sample {flex:none}
+.naval .box {display:grid;place-items:center;min-width:0;min-height:0}
+.naval .box:active {transform:none}
+.naval .boat {pointer-events:none;flex:none}
+.naval .boat.vertical {transform:rotate(90deg)}
+.naval .grid .boat {font-size:calc(21cqw / var(--n))}
+.naval .mini .boat {font-size:calc(7cqw / var(--n))}
+.naval .selected {box-shadow:inset 0 0 0 .6cqw #ffe659}
+.naval .smoke {position:absolute;width:calc(30% / var(--len));height:30%;top:7%;border-radius:50%;background:#49476199;box-shadow:-.2em -.4em .2em #625d72bb,.25em -.75em .2em #d2d3db99}
+.naval .salute {position:absolute;bottom:0;right:-8cqw;font-size:15cqw;animation:naval-bounce 1.1s ease}
+.naval .salute .picto {width:23cqw}
+.naval .salute span {position:absolute;color:#ffdd18;font-size:9cqw;text-shadow:0 0 5px white;animation:sea-glint 1.3s infinite alternate}
+.naval .salute span:nth-of-type(1) {right:54cqw;bottom:4cqw}
+.naval .salute span:nth-of-type(2) {right:1cqw;bottom:38cqw;animation-delay:-.4s}
+.naval .salute span:last-child {right:56cqw;bottom:33cqw;animation-delay:-.8s}
+@keyframes sea-glint {from{transform:scale(.4) rotate(-35deg)}to{transform:scale(1.1) rotate(25deg)}}
+.naval .grid canvas {pointer-events:none;position:absolute;z-index:4}
+.naval .grid .dmg {border-width:.32cqw}
+.naval .hit:after,.naval .aim:after {font-size:calc(36cqw / var(--n))}
+.naval .hint {outline:3px dashed #7cffb3;outline-offset:-3px;background:#05b78c;margin:.16cqw}
+.naval .hint:before {content:'✦';color:#fffde0;font-size:calc(46cqw / var(--n))}
+.naval .ok {background:#65ea75}
+.naval .bad {background:#ff7265}
+.naval .harbor,.naval .tools,.naval .topic,.naval .lessons .tag {
+  background:linear-gradient(white,#ffefc7);border:2px solid ivory;border-radius:4cqw;
+  box-shadow:0 1cqw #c2852c,0 2cqw 3cqw #281d3144;font-size:4cqw
+}
+.naval .harbor,.naval .tools {
+  display:flex;align-items:center;justify-content:space-evenly;width:93cqw;margin:4cqw auto;min-height:15cqw
+}
+.naval .harbor button,.naval .tools button {background:none;border-radius:3cqw;padding:1cqw;min-height:42px}
+.naval .harbor button,.naval .work .box:not(:disabled) {touch-action:none}
+.naval .work .zoom .box {touch-action:auto}
+.naval .work .frame:not(.mini) .grid {touch-action:none}
+.naval .work .zoom .frame .grid {touch-action:pan-x pan-y}
+.naval .tools {min-height:11cqw}
+.naval .tools button {padding:1cqw 2cqw}
+.naval .harbor button[aria-pressed=true],.naval .badge[aria-pressed=true] {outline:3px solid #ffc12a;background:#fff2ad}
+.naval .ghostShip {position:fixed;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 10px 6px #11334e77);z-index:20}
+.naval .zoom {width:96cqw;height:92cqw;margin:auto;overflow:auto;overscroll-behavior:contain}
+.naval .zoom .frame {width:155cqw;height:155cqw}
+.naval .zoom .axis {position:sticky;z-index:5;background:var(--light);width:143.5cqw;left:0;margin-left:7cqw;pointer-events:none}
+.naval .zoom .axis.v {height:143.5cqw;width:7cqw;margin-left:0}
+.naval .zoom .grid {font-size:150%}
+.naval button:not(.box):disabled {filter:grayscale(.7);opacity:.69}
+.naval .fleet .line {height:5.7cqw}
+.naval .fleet .mini .box {pointer-events:none}
+.naval .topic {width:90cqw;margin:3cqw auto;padding:1.6cqw}
+.naval .topic>div {display:flex;justify-content:space-around;margin:1.4cqw auto}
+.naval .topic .coin {font-size:4.5cqw}
+.naval .lessons {display:grid;grid-template-columns:repeat(2,1fr);margin:5cqw;gap:3cqw}
+.naval .lessons .tag {height:19cqw;padding:1cqw}
+.naval .lessons .done,.naval .topic .done {background:#abffa0}
+.naval .paper .boat {margin:2cqw auto 0}
+.naval progress {display:block;width:100%;margin-top:2cqw;height:3cqw;accent-color:#37bc59}
+.naval .n-school .paper {font-size:4.6cqw}
+.naval .n-finish .status {font-size:6cqw}
+.naval .n-finish .hero {animation:naval-bounce .5s ease-out}
+.naval .battlefield {animation:naval-bounce .3s ease-out}
+@keyframes naval-bounce {from{opacity:.5;transform:scale(.94)}}
+@media(min-aspect-ratio:3/2) and (max-height:620px){
+  .naval .n-fight,.naval .n-school,.naval .n-place {display:grid;grid-template-columns:46% 52%;gap:1cqw;width:min(98%,185dvh)}
+  .naval :is(.n-fight,.n-place,.n-school)>* {grid-column:1;align-self:center;justify-self:center;margin:0}
+  .naval :is(.n-fight,.n-place,.n-school) :is(.battlefield,.frame,.zoom) {grid-column:2;grid-row:1/9;width:49cqw;height:49cqw}
+  .naval .n-place .work {display:contents}
+  .naval .n-place .harbor {grid-column:1;width:100%;margin:0}
+  .naval :is(.n-fight,.n-place,.n-school) .zoom .frame {width:100cqw;height:100cqw}
+  .naval :is(.n-fight,.n-place,.n-school) :is(.status,.paper,.tools,.wide,.harbor,.fleet,.tag) {width:auto;min-height:0;height:auto;font-size:2.2cqw;padding:.7cqw 1cqw}
+  .naval :is(.n-fight,.n-place,.n-school) :is(.tag,.wide) {min-height:38px;min-width:19cqw}
+  .naval :is(.n-fight,.n-place,.n-school) :is(h1,.logo) {font-size:4cqw}
+  .naval :is(.n-fight,.n-place,.n-school) header {height:9cqw}
+  .naval :is(.n-fight,.n-place,.n-school) header button {width:40px;height:40px;font-size:3cqw}
+  .naval :is(.n-fight,.n-place,.n-school) .logo .sun {width:8cqw}
+  .naval .n-fight .mini {width:15cqw}
+  .naval .n-fight .fleet .line {height:3cqw}
+  .naval .n-fight .line .boat,.naval .n-place .harbor .boat {width:calc(3cqw * var(--len))!important}
+  .naval .n-place .harbor {width:46cqw}
+  .naval .frame {border-width:.6cqw;font-size:2.2cqw}
+  .naval .frame .grid {inset:4cqw 1.5cqw 1.5cqw 4cqw}
+  .naval .frame .axis {width:43.5cqw;height:4cqw;left:4cqw}
+  .naval .frame .axis.v {height:43.5cqw;width:4cqw;left:0;top:4cqw}
+  .naval .zoom .axis {width:94cqw;margin-left:4cqw}
+  .naval .zoom .axis.v {height:94cqw}
+  .naval .frame .boat {font-size:calc(11cqw / var(--n))}
+}
+@media(min-width:850px) and (min-height:621px) {
+  .naval .n-fight {
+    display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;
+    width:min(98vw,118dvh,1260px);gap:1.6cqw
+  }
+  .naval .n-fight>* {margin:0}
+  .naval .n-fight header {width:95%;height:9cqw;grid-column:span 2}
+  .naval .n-fight :is(.logo,h1) {font-size:4cqw}
+  .naval .n-fight .logo .sun {width:9cqw}
+  .naval .n-fight header button {width:6cqw;height:6cqw;font-size:3cqw}
+  .naval .n-fight :is(.tag,.status) {width:auto;min-height:5.5cqw;height:auto;font-size:2.2cqw;padding:1cqw 2cqw}
+  .naval .n-fight .mid {display:contents}
+  .naval .n-fight :is(.battlefield,.frame,button.fleet) {width:46cqw;height:46cqw;border-radius:3cqw;border-width:.5cqw;font-size:2cqw}
+  .naval .n-fight .frame .grid {inset:3.5cqw 1.25cqw 1.25cqw 3.5cqw}
+  .naval .n-fight .axis {left:3.5cqw;top:0;width:40.25cqw;height:3.5cqw}
+  .naval .n-fight .axis.v {left:0;top:3.5cqw;width:3.5cqw;height:40.25cqw}
+  .naval .n-fight .mini {width:40cqw}
+  .naval .n-fight .mini .box {margin:.16cqw}
+  .naval .n-fight div.fleet {grid-column:2;grid-row:4;width:46cqw;height:9cqw;flex-direction:row;font-size:1.65cqw;gap:0;padding:1cqw}
+  .naval .n-fight .line {width:auto;flex-direction:column;justify-content:center;padding:0 1cqw}
+  .naval .n-fight .line .boat {width:calc(2.35cqw * var(--len))!important}
+  .naval .n-fight .grid .boat {font-size:calc(11cqw / var(--n))}
+  .naval .n-fight .zoom .frame {width:80cqw;height:80cqw}
+  .naval .n-fight .zoom .axis {width:74cqw;margin-left:3.5cqw;left:0}
+  .naval .n-fight .zoom .axis.v {height:74cqw;width:3.5cqw;margin-left:0}
+}
+@media(min-aspect-ratio:3/2) {
+  .naval .n-fight .hit:after,.naval .n-fight .aim:after {font-size:calc(16cqw / var(--n))}
+}
+@media(prefers-reduced-motion:reduce){.naval *{animation:none!important}}

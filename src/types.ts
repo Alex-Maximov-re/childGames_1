@@ -20,6 +20,7 @@ export type GameId =
   | 'ducks'
   | 'tictactoe'
   | 'ships'
+  | 'checkers'
   | 'chess'
   | 'wipe'
   | 'run'

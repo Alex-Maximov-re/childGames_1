@@ -1,0 +1,79 @@
+.odd {
+  --room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #b7eeff center / cover;
+  padding: calc(6px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  text-align: center;
+  color: #183966;
+  font: 900 clamp(16px,4.6vw,22px)/1.15 Nunito,sans-serif;
+}
+.odd-menu,.odd-play,.odd-result { width: min(100%,500px); min-width: 0 }
+.odd-menu,.odd-play {
+  display: grid;
+  gap: clamp(9px,1.9dvh,18px);
+  justify-items: center;
+}
+.odd-menu button,.odd-play button,.odd-question {
+  background: linear-gradient(#fffef7,#fff1ce);
+  color: inherit;
+  border: 2px solid ivory;
+  border-radius: 24px;
+  box-shadow: 0 3px #d79636,0 6px 10px #70390d35;
+  font: inherit;
+  padding: 0;
+  touch-action: manipulation;
+}
+.odd-head,.odd-head h1,.odd-actions,.odd-question { display:flex; align-items:center; justify-content:center }
+.odd-head,.odd-actions { width:100%; gap:6px }
+.odd-head h1,.odd-menu h2 {
+  margin:0;
+  flex:1;
+  font:900 clamp(19px,6.1vw,32px)/1.1 Nunito,sans-serif;
+  letter-spacing:-.04em;
+  white-space:nowrap;
+  paint-order:stroke fill;
+  -webkit-text-stroke:.22em ivory;
+  filter:drop-shadow(0 2px 2px #50361344)
+}
+.odd-head img { width:clamp(39px,14vw,76px); aspect-ratio:1; object-fit:contain }
+.odd-head button { flex:none; width:42px; height:42px; font-size:23px }
+.odd-head .muted { opacity:.9 }
+.odd-head .sound-icon { font-size:19px }
+.odd-topics,.odd-grid { display:grid; width:100%; gap:12px 9px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.odd-topics { max-width:clamp(280px,calc(var(--room) - 280px),485px) }
+.odd-topics button { padding:5px 2px; font-size:clamp(13px,3.8vw,19px); letter-spacing:-.035em }
+.odd-art { display:block; aspect-ratio:1; border-radius:19%; margin:auto }
+.odd-topics .odd-art { width:80%; margin-bottom:4px }
+.odd-menu .odd-mix,.odd-actions button { min-height:46px; width:48% }
+.odd-menu .odd-mix,.odd-actions button:last-child { background:linear-gradient(#fff295,#ffbf29) }
+.odd-status { color:white; background:#246fa8; border-radius:28px; padding:5px 17px; font-size:.9em }
+.odd-question { width:100%; padding:4px 8px; min-height:2.9em }
+.odd-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:clamp(250px,calc(var(--room) - 355px),470px) }
+.odd-grid button { border-radius:19%; padding:2% 2% 3% }
+.odd-grid button:disabled { opacity:1; cursor:default }
+.odd-card:active:not(:disabled) .odd-art { background-position-x:25.85% !important; transform:scale(.97) }
+.odd-card.wrong { animation:odd-wiggle .32s ease-out }
+.odd-grid .correct { background:#dcffb8; box-shadow:0 4px #50ae45 }
+.odd-actions .odd-next:last-child { background:linear-gradient(#42aff2,#177bc3); color:white; box-shadow:0 3px #165990 }
+@keyframes odd-wiggle { 25% {transform:rotate(-4deg)} 75% {transform:rotate(4deg)} }
+@media(max-height:650px) {
+  .odd-menu,.odd-play {gap:8px}
+  .odd-head img {width:42px}
+  .odd-grid {max-width:clamp(226px,calc(var(--room) - 310px),345px)}
+  .odd {font-size:16px}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .odd-play,.odd-menu {max-width:900px; display:grid; grid-template-columns: minmax(255px,46%) 1fr; gap:9px; align-items:center}
+  .odd-grid,.odd-topics {grid-column:2;grid-row:1/5;max-width:calc(var(--room) - 90px)}
+  .odd-topics .odd-art {width:60%}
+  .odd-topics button {font-size:12px}
+  .odd-head h1,.odd-menu h2 {font-size:17px}
+  .odd-head img {display:none}
+  .odd-head button {width:40px;height:40px}
+  .odd-menu .odd-mix {width:80%}
+  .odd-actions {font-size:14px}
+}
+@media(prefers-reduced-motion:reduce) { .odd-card.wrong {animation:none} }

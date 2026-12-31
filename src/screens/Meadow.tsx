@@ -6,6 +6,7 @@ import { plural } from '../text'
 import type { GameId } from '../types'
 
 export function art(name: string, ext = 'jpg') {
+  if(name==='checkers')return import.meta.env.BASE_URL+'images/checkers/cover.png'
   return import.meta.env.BASE_URL + 'meadow/' + name + '.' + ext
 }
 

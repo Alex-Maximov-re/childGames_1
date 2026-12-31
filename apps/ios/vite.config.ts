@@ -17,6 +17,7 @@ export default defineConfig({
     fs: { allow: [repoRoot, appRoot] },
   },
   build: {
+    rollupOptions: { output: { manualChunks: { react: ['react', 'react-dom'] } } },
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,
     target: 'es2020',

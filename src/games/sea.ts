@@ -1,273 +1,213 @@
-import { randInt } from '../random'
-
-// Classic fleet on a 10×10 field. Ships may not touch, even by a corner.
-// A hit gives another shot. Sinking a ship paints every cell around it.
-
-export const SIZE = 10
-export const FLEET = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1] as const
-export const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З', 'И', 'К'] as const
-
-export type Dir = 'h' | 'v'
-export type Mark = 'miss' | 'hit' | 'sunk' | 'block'
-
-export type Ship = {
-  id: string
-  len: number
-  dir: Dir
-  row: number | null
-  col: number | null
+export const worlds = ['Солнечная бухта','Пиратские острова','Полярная экспедиция','Космический флот']
+export const names = [['Катер','Патрульный корабль','Крейсер','Флагман'],['Шлюпка','Шхуна','Фрегат','Галеон'],['Моторная лодка','Научное судно','Ледокол','Большой ледокол'],['Истребитель','Корвет','Звёздный крейсер','Космический флагман']]
+export const levels = ['Матрос','Капитан','Адмирал']
+export const sizes = [6,8,10]
+export const letters = 'АБВГДЕЖЗИК'
+export const fleet: Record<number,number[]> = {
+  6:[3,2,2,1,1], 8:[4,3,2,2,1,1,1], 10:[4,3,3,2,2,2,1,1,1,1],
+}
+export type Ship = { start:number; len:number; vertical:boolean }
+export type Mark = 'miss'|'hit'|'sunk'|'block'|null
+export type Water = { ships:Ship[]; marks:Mark[] }
+export type Settings = { n:number; world:number; level:number }
+export type Battle = Settings & { boards:Water[]; turn:number; streak:number; best:number }
+export const cells = (n:number) => Array.from({length:n*n},(_,i)=>i)
+export const coord = (i:number,n:number) => letters[Math.floor(i/n)]+(i%n+1)
+export const dock = (n:number) => fleet[n].map(len=>({len,start:-1,vertical:false}))
+export const water = (n:number,ships:Ship[]=[]):Water => ({ships,marks:Array(n*n).fill(null)})
+export const decks = (s:Ship,n:number) => s.start<0 ? [] :
+  Array.from({length:s.len},(_,i)=>s.start+i*(s.vertical?n:1))
+export function fits(s:Ship,n:number) {
+  return Number.isInteger(s.start) && s.start>=0 && s.start<n*n &&
+    (s.vertical ? Math.floor(s.start/n) : s.start%n)+s.len<=n
 }
 
-export type Sea = {
-  ships: Ship[]
-  shots: Array<Array<Mark | null>>
+function around(i:number,n:number) {
+  const list:number[] = []
+  const x=i%n, y=Math.floor(i/n)
+  for(let r=Math.max(0,y-1);r<=Math.min(n-1,y+1);r++)
+    for(let c=Math.max(0,x-1);c<=Math.min(n-1,x+1);c++) list.push(r*n+c)
+  return list
 }
 
-export type ShotResult = 'miss' | 'hit' | 'sunk'
+export function allowed(ships:Ship[],index:number,s:Ship,n:number) {
+  if(!fits(s,n)) return false
+  const area=new Set(decks(s,n).flatMap(i=>around(i,n)))
+  return ships.every((ship,j)=>index===j || decks(ship,n).every(i=>!area.has(i)))
+}
 
-export function makeFleet(prefix: string): Ship[] {
-  const seen = new Map<number, number>()
-  return FLEET.map((len) => {
-    const index = seen.get(len) ?? 0
-    seen.set(len, index + 1)
-    return { id: `${prefix}-${len}-${index}`, len, dir: 'h', row: null, col: null }
+function positions(n:number,len:number) {
+  return cells(n).flatMap(start=>(len===1?[false]:[false,true]).map(vertical=>({start,len,vertical}))).filter(s=>fits(s,n))
+}
+
+// Keep the player's placed ships fixed, search longest unplaced ships first.
+export function fill(n:number,source=dock(n)):Ship[]|null {
+  const ships=source.slice()
+  const pending=ships.flatMap((s,i)=>s.start<0?[i]:[]).sort((a,b)=>ships[b].len-ships[a].len)
+  const taken=Array(n*n).fill(0)
+  function reserve(s:Ship,delta:number) {
+    for(const i of decks(s,n)) for(const j of around(i,n)) taken[j]+=delta
+  }
+  ships.forEach(s=>reserve(s,1))
+  const options=pending.map(i=>positions(n,ships[i].len))
+  function search(k:number):boolean {
+    if(k===pending.length) return true
+    const choices=options[k]
+    const first=Math.floor(Math.random()*choices.length)
+    for(let j=0;j<choices.length;j++) {
+      const s=choices[(first+j)%choices.length]
+      if(decks(s,n).some(i=>taken[i])) continue
+      ships[pending[k]]=s
+      reserve(s,1)
+      if(search(k+1)) return true
+      reserve(s,-1)
+    }
+    return false
+  }
+  return search(0)?ships:null
+}
+
+export function afloat(b:Water) {
+  return b.ships.filter(s=>b.marks[s.start]!=='sunk')
+}
+
+export function shoot(b:Water,i:number):Water|null {
+  if(!Number.isInteger(i) || b.marks[i]!==null) return null
+  const n=Math.sqrt(b.marks.length)
+  const marks=b.marks.slice()
+  const ship=b.ships.find(s=>decks(s,n).includes(i))
+  marks[i]=ship?'hit':'miss'
+  if(ship){
+    const tiles=decks(ship,n)
+    if(tiles.every(k=>marks[k]==='hit')){
+      for(const k of tiles) marks[k]='sunk'
+      for(const k of tiles) for(const j of around(k,n)) if(!marks[j]) marks[j]='block'
+    }
+  }
+  return {ships:b.ships,marks}
+}
+
+// Targeting uses only public information, including the lengths still afloat.
+export function aim(marks:Mark[],lengths:number[],level:number,random=Math.random) {
+  const n=Math.sqrt(marks.length)
+  const open=cells(n).filter(i=>!marks[i])
+  const pick=(ids:number[])=>ids[Math.floor(random()*ids.length)]
+  if(!open.length) return -1
+  if(!level && random()<.84) return pick(open)
+  const heat=marks.map(()=>0)
+  const targets=marks.map(()=>0)
+  for(const len of lengths) for(const s of positions(n,len)) {
+    const tiles=decks(s,n)
+    if(tiles.some(i=>marks[i] && marks[i]!=='hit')) continue
+    if(tiles.some(i=>around(i,n).some(j=>marks[j]==='hit'&&!tiles.includes(j)))) continue
+    const hits=tiles.filter(i=>marks[i]==='hit').length
+    for(const i of tiles) {
+      heat[i]++
+      if(hits && tiles.some(j=>marks[j]==='hit' && Math.abs(i-j)===(s.vertical?n:1))) targets[i]+=hits
+    }
+  }
+  const scores=targets.some((v,i)=>v && !marks[i]) ? targets : heat
+  const max=Math.max(...open.map(i=>scores[i]))
+  return pick(!max?open:open.filter(i=>level===2?scores[i]===max:scores[i]>0))
+}
+
+export function fire(game:Battle,i:number) {
+  const side=1-game.turn
+  const target=shoot(game.boards[side],i)
+  if(!target) return null
+  const boards=game.boards.slice()
+  boards[side]=target
+  const miss=target.marks[i]==='miss'
+  const streak=game.turn===1?game.streak:miss?0:game.streak+1
+  return {...game,boards,turn:miss?side:game.turn,streak,best:Math.max(game.best,streak)}
+}
+export function summary(b:Water) {
+  const hits=b.marks.filter(m=>m==='hit'||m==='sunk').length
+  const count=hits+b.marks.filter(m=>m==='miss').length
+  return {hits,count,sunk:b.ships.length-afloat(b).length,accuracy:count?Math.round(hits*100/count):0}
+}
+
+export const medals=[
+  ['⚓','Юнга','Пройди 10 уроков'],['🎯','Первое попадание','Попади в корабль Лучика'],
+  ['🚢','Первый трофей','Потопи корабль Лучика'],['🏆','Первая победа','Победи Лучика'],
+  ['🔥','Меткий стрелок','Попади три раза подряд'],['🛡️','Непотопляемый','Победи без потерь'],
+  ['🧭','Навигатор','Реши пять задач на координаты'],['🗺️','Исследователь','Сыграй во всех мирах'],
+  ['🤝','Дружный экипаж','Сыграй вдвоём пять раз'],['🧠','Стратег','Реши все 30 задач'],
+  ['👨‍✈️','Капитан','Победи Лучика 10 раз'],['⭐','Адмирал','Победи адмирала на поле 10 × 10'],
+]
+
+function validGame(g:Battle) {
+  if(!g || !sizes.includes(g.n) || ![0,1].includes(g.turn) || ![0,1,2,3].includes(g.world) ||
+    ![0,1,2].includes(g.level) || !Array.isArray(g.boards) || g.boards.length!==2) return false
+  const n=g.n
+  if(!Number.isInteger(g.streak)||!Number.isInteger(g.best)||g.streak<0||g.best<g.streak||g.best>20) return false
+  return g.boards.every(b=>{
+    if(!b || !Array.isArray(b.marks)||b.marks.length!==n*n || !Array.isArray(b.ships) ||
+      b.ships.length!==fleet[n].length || !b.ships.every((s,i)=>s && typeof s.vertical==='boolean' &&
+        s.len===fleet[n][i] && fits(s,n))) return false
+    if(!b.ships.every((s,i)=>allowed(b.ships,i,s,n))) return false
+    let restored=water(n,b.ships)
+    for(const i of cells(n)) if(b.marks[i] && b.marks[i]!=='block') restored=shoot(restored,i)??restored
+    return b.marks.every((v,i)=>v===restored.marks[i] || (v==='miss' && restored.marks[i]==='block')) && afloat(b).length>0
   })
 }
 
-export function freshSea(ships: Ship[]): Sea {
-  return {
-    ships: ships.map((ship) => ({ ...ship })),
-    shots: Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => null)),
+export function cleanSea(input?:unknown) {
+  const raw=(input && typeof input==='object'?input:{}) as Record<string,unknown>
+  function list(key:string,size:number) {
+    const a=raw[key]
+    return Array.from({length:size},(_,i)=>i).filter(i=>Array.isArray(a)&&a.includes(i))
   }
-}
-
-export function occupies(ship: Ship): Array<{ r: number; c: number }> {
-  if (ship.row == null || ship.col == null) return []
-  return Array.from({ length: ship.len }, (_, index) =>
-    ship.dir === 'h'
-      ? { r: ship.row as number, c: (ship.col as number) + index }
-      : { r: (ship.row as number) + index, c: ship.col as number },
-  )
-}
-
-function fits(len: number, dir: Dir, row: number, col: number): boolean {
-  if (dir === 'h') return row >= 0 && row < SIZE && col >= 0 && col + len <= SIZE
-  return col >= 0 && col < SIZE && row >= 0 && row + len <= SIZE
-}
-
-export function canPlace(ships: Ship[], id: string, row: number, col: number, dir: Dir, len: number): boolean {
-  if (!fits(len, dir, row, col)) return false
-  const blocked = new Set<string>()
-  for (const ship of ships) {
-    if (ship.id === id) continue
-    for (const cell of occupies(ship)) {
-      for (let dr = -1; dr <= 1; dr += 1) {
-        for (let dc = -1; dc <= 1; dc += 1) blocked.add(`${cell.r + dr},${cell.c + dc}`)
-      }
-    }
+  function count(key:string) {
+    const n=raw[key]
+    return typeof n==='number' && Number.isSafeInteger(n) && n>0?n:0
   }
-  for (let index = 0; index < len; index += 1) {
-    const r = dir === 'h' ? row : row + index
-    const c = dir === 'h' ? col + index : col
-    if (blocked.has(`${r},${c}`)) return false
+  const saved=raw.saved as Battle
+  return {won:count('won'),lost:count('lost'),hits:count('hits'),shots:count('shots'),sunk:count('sunk'),
+    duo:count('duo'),fields:list('fields',4),badges:list('badges',12),learned:list('learned',10),
+    solved:list('solved',30),saved:validGame(saved)?saved:null}
+}
+export type SeaData=ReturnType<typeof cleanSea>
+export type SeaEvent={kind:'lesson'|'task';index:number}|{kind:'save'|'solo'|'duo'|'graduate';game:Battle}
+export function progress(data:SeaData,event:SeaEvent) {
+  const p={...data}
+  function add(key:'fields'|'badges'|'learned'|'solved',i:number){
+    if(!p[key].includes(i)) p[key]=[...p[key],i]
   }
-  return true
-}
-
-export function placeShip(ships: Ship[], id: string, row: number, col: number, dir: Dir): Ship[] | null {
-  const ship = ships.find((item) => item.id === id)
-  if (!ship || !canPlace(ships, id, row, col, dir, ship.len)) return null
-  return ships.map((item) => (item.id === id ? { ...item, row, col, dir } : item))
-}
-
-export function dockShip(ships: Ship[], id: string): Ship[] {
-  return ships.map((item) => (item.id === id ? { ...item, row: null, col: null } : item))
-}
-
-export function rotateShip(ships: Ship[], id: string, grab: number): Ship[] | null {
-  const ship = ships.find((item) => item.id === id)
-  if (!ship) return null
-  const dir: Dir = ship.dir === 'h' ? 'v' : 'h'
-  if (ship.row == null || ship.col == null) {
-    return ships.map((item) => (item.id === id ? { ...item, dir } : item))
-  }
-  const index = Math.max(0, Math.min(ship.len - 1, grab))
-  const anchorR = ship.dir === 'h' ? ship.row : ship.row + index
-  const anchorC = ship.dir === 'h' ? ship.col + index : ship.col
-  const order = [index, ...Array.from({ length: ship.len }, (_, item) => item).filter((item) => item !== index)]
-  for (const offset of order) {
-    const row = dir === 'h' ? anchorR : anchorR - offset
-    const col = dir === 'h' ? anchorC - offset : anchorC
-    if (canPlace(ships, id, row, col, dir, ship.len)) {
-      return ships.map((item) => (item.id === id ? { ...item, dir, row, col } : item))
-    }
-  }
-  return null
-}
-
-function placeAll(prefix: string, pick: (spots: Array<{ row: number; col: number; dir: Dir }>) => number): Ship[] | null {
-  const ships: Ship[] = []
-  for (let index = 0; index < FLEET.length; index += 1) {
-    const len = FLEET[index]
-    const spots: Array<{ row: number; col: number; dir: Dir }> = []
-    for (const dir of ['h', 'v'] as const) {
-      for (let row = 0; row < SIZE; row += 1) {
-        for (let col = 0; col < SIZE; col += 1) {
-          if (canPlace(ships, '', row, col, dir, len)) spots.push({ row, col, dir })
+  const badge=(i:number)=>add('badges',i)
+  if('index' in event) add(event.kind==='task'?'solved':'learned',event.index)
+  else {
+    const {game:g,kind}=event
+    if(kind==='duo') {
+      p.duo++
+      add('fields',g.world)
+      if(p.duo>=5) badge(8)
+    } else if(kind==='graduate') add('learned',9)
+    else {
+      const stats=summary(g.boards[1])
+      if(stats.hits) badge(1)
+      if(stats.sunk) badge(2)
+      if(g.best>=3) badge(4)
+      p.saved=kind==='save'?g:null
+      if(kind==='solo'){
+        add('fields',g.world)
+        p.hits+=stats.hits
+        p.shots+=stats.count
+        p.sunk+=stats.sunk
+        if(afloat(g.boards[1]).length) p.lost++
+        else {
+          p.won++
+          badge(3)
+          if(!summary(g.boards[0]).sunk) badge(5)
+          if(p.won>=10) badge(10)
+          if(g.n===10 && g.level===2) badge(11)
         }
       }
     }
-    if (spots.length === 0) return null
-    const spot = spots[pick(spots)]
-    ships.push({ id: `${prefix}-${index}`, len, dir: spot.dir, row: spot.row, col: spot.col })
   }
-  return ships
-}
-
-export function randomFleet(prefix: string): Ship[] {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    const fleet = placeAll(prefix, (spots) => randInt(0, spots.length - 1))
-    if (fleet) return fleet
-  }
-  const fallback = placeAll(prefix, () => 0)
-  if (!fallback) throw new Error('Не удалось расставить корабли')
-  return fallback
-}
-
-export function shipAt(ships: Ship[], r: number, c: number): { ship: Ship; index: number } | null {
-  for (const ship of ships) {
-    const index = occupies(ship).findIndex((cell) => cell.r === r && cell.c === c)
-    if (index >= 0) return { ship, index }
-  }
-  return null
-}
-
-export function applyShot(sea: Sea, r: number, c: number): { sea: Sea; result: ShotResult } | null {
-  if (r < 0 || c < 0 || r >= SIZE || c >= SIZE || sea.shots[r][c]) return null
-  const shots = sea.shots.map((row) => [...row])
-  const found = shipAt(sea.ships, r, c)
-  if (!found) {
-    shots[r][c] = 'miss'
-    return { sea: { ships: sea.ships, shots }, result: 'miss' }
-  }
-  shots[r][c] = 'hit'
-  const cells = occupies(found.ship)
-  if (!cells.every((cell) => shots[cell.r][cell.c] === 'hit')) {
-    return { sea: { ships: sea.ships, shots }, result: 'hit' }
-  }
-  for (const cell of cells) shots[cell.r][cell.c] = 'sunk'
-  for (const cell of cells) {
-    for (let dr = -1; dr <= 1; dr += 1) {
-      for (let dc = -1; dc <= 1; dc += 1) {
-        const nr = cell.r + dr
-        const nc = cell.c + dc
-        if (nr < 0 || nc < 0 || nr >= SIZE || nc >= SIZE || shots[nr][nc]) continue
-        shots[nr][nc] = 'block'
-      }
-    }
-  }
-  return { sea: { ships: sea.ships, shots }, result: 'sunk' }
-}
-
-export function sunkCount(sea: Sea): number {
-  return sea.ships.filter((ship) => occupies(ship).every((cell) => sea.shots[cell.r][cell.c] === 'sunk')).length
-}
-
-export function allSunk(sea: Sea): boolean {
-  return sea.ships.length > 0 && sunkCount(sea) === sea.ships.length
-}
-
-function open(sea: Sea, r: number, c: number): boolean {
-  return r >= 0 && c >= 0 && r < SIZE && c < SIZE && sea.shots[r][c] == null
-}
-
-function targetCells(sea: Sea): Array<{ r: number; c: number }> {
-  const hits: Array<{ r: number; c: number }> = []
-  for (let r = 0; r < SIZE; r += 1) {
-    for (let c = 0; c < SIZE; c += 1) {
-      if (sea.shots[r][c] === 'hit') hits.push({ r, c })
-    }
-  }
-  const hitKey = new Set(hits.map((cell) => `${cell.r},${cell.c}`))
-  const found: Array<{ r: number; c: number }> = []
-  const used = new Set<string>()
-  const add = (r: number, c: number) => {
-    if (!open(sea, r, c) || found.some((cell) => cell.r === r && cell.c === c)) return
-    found.push({ r, c })
-  }
-  for (const hit of hits) {
-    const horizontal = hitKey.has(`${hit.r},${hit.c - 1}`) || hitKey.has(`${hit.r},${hit.c + 1}`)
-    const vertical = hitKey.has(`${hit.r - 1},${hit.c}`) || hitKey.has(`${hit.r + 1},${hit.c}`)
-    if (horizontal) {
-      let left = hit.c
-      let right = hit.c
-      while (hitKey.has(`${hit.r},${left - 1}`)) left -= 1
-      while (hitKey.has(`${hit.r},${right + 1}`)) right += 1
-      const key = `h${hit.r}:${left}`
-      if (!used.has(key)) {
-        used.add(key)
-        add(hit.r, left - 1)
-        add(hit.r, right + 1)
-      }
-    }
-    if (vertical) {
-      let top = hit.r
-      let bottom = hit.r
-      while (hitKey.has(`${top - 1},${hit.c}`)) top -= 1
-      while (hitKey.has(`${bottom + 1},${hit.c}`)) bottom += 1
-      const key = `v${hit.c}:${top}`
-      if (!used.has(key)) {
-        used.add(key)
-        add(top - 1, hit.c)
-        add(bottom + 1, hit.c)
-      }
-    }
-    if (!horizontal && !vertical) {
-      add(hit.r - 1, hit.c)
-      add(hit.r + 1, hit.c)
-      add(hit.r, hit.c - 1)
-      add(hit.r, hit.c + 1)
-    }
-  }
-  return found
-}
-
-function canHost(sea: Sea, r: number, c: number, len: number): boolean {
-  for (const dir of ['h', 'v'] as const) {
-    for (let offset = 0; offset < len; offset += 1) {
-      const row = dir === 'h' ? r : r - offset
-      const col = dir === 'h' ? c - offset : c
-      if (!fits(len, dir, row, col)) continue
-      let ok = true
-      for (let index = 0; index < len; index += 1) {
-        const nr = dir === 'h' ? row : row + index
-        const nc = dir === 'h' ? col + index : col
-        const mark = sea.shots[nr][nc]
-        if (mark === 'miss' || mark === 'block' || mark === 'sunk') ok = false
-      }
-      if (ok) return true
-    }
-  }
-  return false
-}
-
-function huntCells(sea: Sea): Array<{ r: number; c: number }> {
-  const lengths = sea.ships
-    .filter((ship) => occupies(ship).some((cell) => sea.shots[cell.r][cell.c] !== 'sunk'))
-    .map((ship) => ship.len)
-  const pool: Array<{ r: number; c: number }> = []
-  for (let r = 0; r < SIZE; r += 1) {
-    for (let c = 0; c < SIZE; c += 1) {
-      if (sea.shots[r][c] != null) continue
-      if (lengths.some((len) => canHost(sea, r, c, len))) pool.push({ r, c })
-    }
-  }
-  return pool
-}
-
-export function chooseShot(sea: Sea, random: () => number = Math.random): { r: number; c: number } | null {
-  const targets = targetCells(sea)
-  const pool = targets.length > 0 ? targets : huntCells(sea)
-  if (pool.length === 0) return null
-  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]
+  if(p.fields.length===4) badge(7)
+  if(p.learned.length===10) badge(0)
+  if([0,1,2,3,4].every(i=>p.solved.includes(i))) badge(6)
+  if(p.solved.length===30) badge(9)
+  return p
 }

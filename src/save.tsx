@@ -1,3 +1,7 @@
+import { profiles, type Data as CheckersData } from './games/checkers'
+import { cleanSea, progress as seaProgress, type SeaEvent } from './games/sea'
+import { cleanXO, completeXO, type XOEvent } from './games/xo'
+import { cleanSeries, completeSeries, type SeriesEvent } from './games/sequence'
 import { cleanEcho, progress, type EchoEvent } from './games/echo'
 import { award, cleanMemory, type Match } from './games/memory'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
@@ -7,12 +11,16 @@ import { loadSave, writeSave, type SaveData } from './storage'
 import type { AgeId } from './types'
 
 type SaveApi = {
+  saveCheckers: (age:keyof SaveData["checkers"], data:CheckersData)=>void
   save: SaveData
   toggleSound: () => void
   resetProgress: () => void
   setAge: (age: AgeId) => void
   favorite: (key: string) => void
   remember: (key: string) => void
+  recordSeries: (event: SeriesEvent) => void
+  recordSea: (age: AgeId, event: SeaEvent) => void
+  recordXO: (event: XOEvent) => void
   recordEcho: (event: EchoEvent) => void
   recordMatch: (match: Match) => void
   record: (key: string, stars: number) => void
@@ -40,7 +48,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
 
   const resetProgress = useCallback(() => {
     setSave((prev) => {
-      const next = { ...prev, echo: cleanEcho(), memory: cleanMemory(), stars: {} }
+      const next = { ...prev, checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), stars: {} }
       writeSave(next)
       return next
     })
@@ -75,6 +83,31 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const recordSea = useCallback((age:AgeId,event:SeaEvent) => {
+    if(age!=='y79' && age!=='y10') return
+    setSave(prev=>{
+      const next = {...prev,sea:{...prev.sea,[age]:seaProgress(prev.sea[age],event)}}
+      writeSave(next)
+      return next
+    })
+  }, [])
+
+  const recordXO = useCallback((event: XOEvent) => {
+    setSave(prev => {
+      const next = { ...prev, xo: completeXO(prev.xo, event) }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
+  const recordSeries = useCallback((event: SeriesEvent) => {
+    setSave(prev => {
+      const next = { ...prev, series: completeSeries(prev.series, event) }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
   const recordEcho = useCallback((event: EchoEvent) => {
     setSave(prev => {
       const next = { ...prev, echo: progress(prev.echo, event) }
@@ -104,9 +137,17 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const saveCheckers = useCallback<SaveApi['saveCheckers']>((age,data)=>{
+    setSave(prev=>{
+      const next={...prev,checkers:{...prev.checkers,[age]:data}}
+      writeSave(next)
+      return next
+    })
+  },[])
+
   const value = useMemo(
-    () => ({ save, toggleSound, resetProgress, setAge, favorite, remember, recordEcho, recordMatch, record }),
-    [save, toggleSound, resetProgress, setAge, favorite, remember, recordEcho, recordMatch, record],
+    () => ({ save, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record }),
+    [save, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record],
   )
 
   return <SaveContext.Provider value={value}>{children}</SaveContext.Provider>

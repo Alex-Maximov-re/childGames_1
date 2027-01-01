@@ -1,3 +1,4 @@
+import { chessProfile } from './games/chessProfile'
 import { profiles, type Data as CheckersData } from './games/checkers'
 import { cleanSea, progress as seaProgress, type SeaEvent } from './games/sea'
 import { cleanXO, completeXO, type XOEvent } from './games/xo'
@@ -11,6 +12,7 @@ import { loadSave, writeSave, type SaveData } from './storage'
 import type { AgeId } from './types'
 
 type SaveApi = {
+  saveChess: (data: SaveData['chess']) => void
   saveCheckers: (age:keyof SaveData["checkers"], data:CheckersData)=>void
   save: SaveData
   toggleSound: () => void
@@ -48,7 +50,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
 
   const resetProgress = useCallback(() => {
     setSave((prev) => {
-      const next = { ...prev, checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), stars: {} }
+      const next = { ...prev, chess:chessProfile(), checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), stars: {} }
       writeSave(next)
       return next
     })
@@ -137,6 +139,14 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const saveChess = useCallback<SaveApi['saveChess']>((chess) => {
+    setSave(prev => {
+      const next = { ...prev, chess }
+      writeSave(next)
+      return next
+    })
+  }, [])
+
   const saveCheckers = useCallback<SaveApi['saveCheckers']>((age,data)=>{
     setSave(prev=>{
       const next={...prev,checkers:{...prev.checkers,[age]:data}}
@@ -146,8 +156,8 @@ export function SaveProvider({ children }: { children: ReactNode }) {
   },[])
 
   const value = useMemo(
-    () => ({ save, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record }),
-    [save, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record],
+    () => ({ save, saveChess, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record }),
+    [save, saveChess, saveCheckers, toggleSound, resetProgress, setAge, favorite, remember, recordSea, recordXO, recordSeries, recordEcho, recordMatch, record],
   )
 
   return <SaveContext.Provider value={value}>{children}</SaveContext.Provider>

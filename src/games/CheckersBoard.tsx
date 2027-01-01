@@ -2,11 +2,8 @@ import type {CSSProperties,ReactNode} from 'react'
 import {useSpeak} from '../ui'
 import {last,type Position} from './checkers'
 
-const paths={back:'M19 7L10 16L19 25M10 16H26',play:'M10 5L27 16L10 27Z',next:'M13 7L22 16L13 25',check:'M5 16L12 23L27 8',home:'M3 15L16 4L29 15M7 13V28H13V19H19V28H25V13',gear:'M3 9H11M18 9H29M3 23H18M25 23H29M11 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M18 23a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',hint:'M12 22C12 18 7 18 7 12A9 9 0 1 1 25 12C25 18 20 18 20 22ZM14 27H18',cup:'M8 5H24V12Q24 21 16 21Q8 21 8 12ZM8 8H3Q3 16 9 16M24 8H29Q29 16 23 16M16 21V27M10 28H22',book:'M16 9Q10 5 3 7V25Q10 23 16 27Q22 23 29 25V7Q22 5 16 9V27',stats:'M6 26V17M16 26V6M26 26V12',star:'M16 3L20 12L30 13L22 20L25 29L16 24L7 29L10 20L2 13L12 12Z',again:'M5 14A11 11 0 1 1 6 22M4 5V15H14',two:'M3 26V23Q3 17 10 17Q17 17 17 23V26M5 10a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M20 17Q29 16 29 26M20 5a5 5 0 1 1 0 10',king:'M5 22L3 8L10 14L16 5L22 14L29 8L27 22ZM6 27H26',sound:'M4 12H10L17 6V26L10 20H4ZM22 11Q26 16 22 21M26 6Q33 16 26 26', pause:'M10 6V26M22 6V26'}
-export type SymbolName=keyof typeof paths
-export function Icon({name}:{name:SymbolName}){
-  return <svg viewBox="0 0 32 32" aria-hidden="true"><path d={paths[name]}/></svg>
-}
+import {Icon,type SymbolName} from './BoardIcon'
+export {Icon,type SymbolName}
 export function Button({children,icon,click,color='',disabled=false}:{children:ReactNode,icon?:SymbolName,click:()=>void,color?:string,disabled?:boolean}){
   return <button className={'btn '+color} disabled={disabled} onClick={click}>{icon&&<Icon name={icon}/>}{children}</button>
 }

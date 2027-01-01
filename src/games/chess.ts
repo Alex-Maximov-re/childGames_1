@@ -461,6 +461,19 @@ function chooseHard(game: Game, moves: Move[]): Move {
   return pick
 }
 
+export function risky(game: Game, move: Move): boolean {
+  const next = play(game, move)
+  return attacked(next.board, move.to, next.side)
+}
+
+export function teachingMove(game: Game): Move | undefined {
+  const ranked = valued(game, legalMoves(game), 1)
+  const best = ranked[0]
+  if (!best) return
+  // Prefer a safe landing when the evaluation difference is less than half a pawn.
+  return ranked.find(({move, score}) => score > best.score - 50 && !risky(game, move))?.move ?? best.move
+}
+
 export function chooseMove(game: Game, level: Level, random: () => number = Math.random): Move {
   const moves = legalMoves(game)
   if (moves.length === 1) return moves[0]

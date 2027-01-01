@@ -1,417 +1,335 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { playGood, playTap } from '../sound'
-import { cx } from '../text'
-import type { GameProps, StarScore } from '../types'
-import { Finish, Shell } from '../ui'
-import {
-  chooseMove,
-  ending,
-  inCheck,
-  legalMoves,
-  play,
-  squareName,
-  startGame,
-  type Game,
-  type Kind,
-  type Level,
-  type Move,
-  type Side,
-} from './chess'
+import { progressKey } from '../catalog'
+import { useSave } from '../save'
+import { playGood, playTap, playWin } from '../sound'
+import { useSpeak } from '../ui'
+import type { GameProps } from '../types'
+import { Icon, type SymbolName } from './BoardIcon'
+import { Board, colors, Piece, worlds } from './ChessBoard'
+import { chooseMove, ending, inCheck, legalMoves, play, risky, square, squareName, startGame, teachingMove,
+  type Game, type Kind, type Level, type Move, type Side } from './chess'
+import { exercise, lessons, names } from './chessSchool'
+import type { Preferences } from './chessProfile'
+import './chess.css'
 
-const LEVELS: Array<{ id: Level; title: string; text: string }> = [
-  { id: 'easy', title: 'Лёгкий', text: 'Ходит без плана, но защищает свои фигуры.' },
-  { id: 'mid', title: 'Средний', text: 'Чередует простые ходы и небольшие шахматные идеи.' },
-  { id: 'hard', title: 'Тяжёлый', text: 'Держится стратегий и почти не ошибается.' },
-]
+const titles = {
+  world:'Шахматы', mode:'Как играем?', level:'Сложность', side:'Цвет фигур',
+  school:'Учимся играть', special:'Особые ходы', study:'Урок', play:'Шахматы',
+  pause:'Пауза', settings:'Настройки', restart:'Новая партия', exit:'Выход',
+  history:'История ходов', result:'Конец партии', review:'Разбор партии'
+}
+type Page = keyof typeof titles
+type Turn = {game:Game, move?:Move}
+const settings:Record<keyof Preferences,string> = {
+  effects:'Звуки игры',voice:'Голос Лучика',moves:'Доступные ходы',
+  danger:'Опасные клетки',coords:'Координаты',motion:'Анимации'
+}
+const levels = [
+  ['easy','Лёгкий','Для первых партий','p'],
+  ['mid','Средний','Я буду строить планы','n'],
+  ['hard','Тяжёлый','Сыграю в полную силу','q']
+] as const
 
-type Mode = 'pvp' | 'ai' | null
-
-type HistoryMove = {
-  move: Move
-  side: Side
-  captured?: Kind
+function notation(m:Move) {
+  if (m.castle) return m.castle==='K'?'0–0':'0–0–0'
+  return squareName(m.from)+(m.capture?' × ':' → ')+squareName(m.to)+(m.promo?' · '+names[m.promo]:m.ep?' на проходе':'')
+}
+function explain(game:Game, m:Move) {
+  const next = play(game,m)
+  const why = ending(next)?.kind==='mate'?'Это мат!':inCheck(game)?'Защити короля.':
+    m.castle?'Укрой короля за пешками.':m.ep?'Возьми пешку на проходе.':
+    risky(game,m)?'Поле под ударом. Проверь ответ соперника.':
+    inCheck(next)?'Объяви шах.':m.capture?'Забери фигуру соперника.':'На этой клетке нет угрозы.'
+  return names[m.kind]+' · '+notation(m)+'. '+why
+}
+function Sun({mood}:{mood:number}) {
+  return <span aria-hidden="true" className="r-sun" style={{backgroundPosition:(mood%4)*100/3+'% '+(mood>3?100:0)+'%'}}/>
+}
+function Talk({mood,text,voice}:{mood:number,text:string,voice:boolean}) {
+  useSpeak(voice?text:'')
+  return <div className="r-talk" role="status"><Sun mood={mood}/>{text}</div>
 }
 
-const PIECE: Record<Kind, string> = {
-  k: 'король',
-  q: 'ферзь',
-  r: 'ладья',
-  b: 'слон',
-  n: 'конь',
-  p: 'пешка',
-}
-
-export function ChessGame({ age, onExit, onReplay, next }: GameProps) {
-  const [mode, setMode] = useState<Mode>(null)
-  const [level, setLevel] = useState<Level | null>(null)
-  const [game, setGame] = useState<Game>(startGame)
-  const [selected, setSelected] = useState<number | null>(null)
-  const [pending, setPending] = useState<Move[] | null>(null)
-  const [last, setLast] = useState<{ from: number; to: number } | null>(null)
-  const [over, setOver] = useState(false)
-  const [history, setHistory] = useState<HistoryMove[]>([])
-  const moves = useMemo(() => {
-    // В режиме PvP level не нужен, так как ходят два человека
-    // В режиме AI level нужен для выбора хода компьютером
-    return (level || mode === 'pvp') && !over ? legalMoves(game) : []
-  }, [game, level, mode, over])
-
-  function resetBoard() {
-    setGame(startGame())
-    setSelected(null)
-    setPending(null)
-    setLast(null)
-    setOver(false)
-    setHistory([])
+export function ChessGame({age,onExit}:GameProps) {
+  const {save,saveChess,record,toggleSound} = useSave()
+  const profile = save.chess
+  const {world,prefs} = profile
+  const [page,setPage] = useState<Page>('world')
+  const [origin,setOrigin] = useState<Page>('world')
+  const [level,setLevel] = useState<Level>('easy')
+  const [duo,setDuo] = useState(false)
+  const [side,setSide] = useState<Side>('w')
+  const [choice,setChoice] = useState<Side|'random'>('w')
+  const [log,setLog] = useState<Turn[]>(()=>[{game:startGame()}])
+  const [selected,select] = useState(-1)
+  const [hint,setHint] = useState<Move>()
+  const [pending,setPending] = useState<Move[]>([])
+  const [lesson,setLesson] = useState(0)
+  const [notice,setNotice] = useState('')
+  const [review,setReview] = useState(0)
+  const [animate,setAnimate] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const end = log.length-1
+  const {game,move:last} = log[end]
+  const done = useMemo(()=>ending(game),[game])
+  const studying = page==='study'
+  const task = lessons[lesson]
+  const solved = studying && end>0
+  const ai = !duo && game.side!==side
+  const locked = !studying && (ai || !!done)
+  const won = done && done.winner!=='draw' && (duo || done.winner===side)
+  const moves = useMemo(()=>legalMoves(game),[game])
+  const canUndo = !done && end>(duo || side==='w'?0:1)
+  const scroll = useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    root.current?.scrollTo(0,0)
+    if(page==='history' && scroll.current) scroll.current.scrollTop=scroll.current.scrollHeight
+  },[page])
+  useEffect(()=>{
+    if (!animate) return
+    const id = setTimeout(()=>setAnimate(false),750)
+    return ()=>clearTimeout(id)
+  },[animate,log])
+  function clear() {
+    select(-1)
+    setPending([])
+    setHint(undefined)
+    setNotice('')
+    setAnimate(false)
   }
-
-  function finishIfNeeded(nextGame: Game) {
-    if (ending(nextGame)) setOver(true)
+  function start(two:boolean,player:Side) {
+    clear()
+    setDuo(two)
+    setSide(player)
+    setLog([{game:startGame()}])
+    setPage('play')
   }
-
-  function remember(current: Game, move: Move) {
-    const captured = move.ep ? 'p' : move.capture ? current.board[move.to]?.kind : undefined
-    setHistory((prev) => [...prev, { move, side: current.side, captured }])
+  function study(n:number) {
+    clear()
+    setLesson(n)
+    setLog([{game:exercise(n)}])
+    select(square(lessons[n].from))
+    setPage('study')
   }
-
-  function commit(move: Move) {
-    remember(game, move)
-    const nextGame = play(game, move)
-    setGame(nextGame)
-    setLast({ from: move.from, to: move.to })
-    setSelected(null)
-    setPending(null)
-    if (move.capture) playGood()
-    else playTap()
-    finishIfNeeded(nextGame)
-  }
-
-  useEffect(() => {
-    if (mode !== 'ai' || !level || over || game.side !== 'b') return
-    let cancel = false
-    const id = window.setTimeout(() => {
-      const move = chooseMove(game, level)
-      if (cancel) return
-      remember(game, move)
-      const nextGame = play(game, move)
-      setGame(nextGame)
-      setLast({ from: move.from, to: move.to })
-      setSelected(null)
-      setPending(null)
-      if (ending(nextGame)) setOver(true)
-    }, 280)
-    return () => {
-      cancel = true
-      window.clearTimeout(id)
+  function commit(move:Move) {
+    const next = play(game,move)
+    const result = ending(next)
+    clear()
+    setLog([...log,{game:next,move}])
+    setAnimate(prefs.motion)
+    if (studying) {
+      if (!profile.lessons.includes(lesson)) saveChess({...profile,lessons:[...profile.lessons,lesson]})
+    } else if (result) {
+      record(progressKey(age,'chess'),result.winner==='draw'?2:duo || result.winner===side?3:1)
     }
-  }, [game, level, mode, over])
+    if (prefs.effects) {
+      if (studying || (result?.kind==='mate' && (duo || result.winner===side))) playWin()
+      else if (move.capture || move.promo || move.castle) playGood()
+      else playTap()
+    }
+  }
+  useEffect(()=>{
+    if (page!=='play' || (!done && !ai)) return
+    const id = window.setTimeout(()=>{
+      if (done) setPage('result')
+      else commit(chooseMove(game,level))
+    },done?1450:650)
+    return ()=>window.clearTimeout(id)
+  },[page,game,level,done,ai])
 
-  function onSquare(index: number) {
-    if (over) return
-    const piece = game.board[index]
-
-    // Проверяем, можно ли ходить в эту клетку (из уже выбранной фигуры)
-    if (selected != null) {
-      const fromHere = moves.filter((move) => move.from === selected && move.to === index)
-      if (fromHere.length > 0) {
-        commit(fromHere[0])
+  function tap(i:number) {
+    if (locked || solved || pending.length || page==='review') return
+    const options = moves.filter(m=>m.from===selected && m.to===i)
+    if (options.length) {
+      if (studying && (lesson!==9 && selected!==square(task.from) || task.to && i!==square(task.to))) {
+        setNotice(task.tip)
         return
       }
-    }
-
-    if (piece?.side === game.side) {
-      setPending(null)
-      setSelected(selected === index ? null : index)
+      if (options[0].promo) setPending(options)
+      else commit(options[0])
       return
     }
-
-    setPending(null)
-    setSelected(null)
+    clear()
+    if (game.board[i]?.side===game.side && (!studying || lesson===9 || i===square(task.from))) {
+      select(selected===i?-1:i)
+      if(!moves.some(m=>m.from===i)) setNotice('У этой фигуры нет хода. Попробуй другую.')
+    } else if(studying) {
+      select(square(task.from))
+      setNotice('Попробуй ещё раз. '+task.tip)
+    } else if(selected>=0) setNotice('Сюда ходить нельзя. Выбери фигуру ещё раз.')
   }
-
-  const done = over ? ending(game) : null
-  const stars: StarScore = done?.winner === 'w' ? 3 : done?.winner === 'draw' ? 2 : 1
-  const status = !mode
-    ? 'Как играем?'
-    : done
-      ? resultText(done.kind, done.winner, mode === 'pvp')
-      : game.side === 'b'
-        ? mode === 'pvp'
-          ? 'Ход чёрных'
-          : 'Компьютер думает…'
-        : inCheck(game)
-          ? 'Шах. Твой ход'
-          : 'Твой ход'
-
-  // Проверяем окончание игры после каждого хода
-  useEffect(() => {
-    if (over) return
-    finishIfNeeded(game)
-  }, [game])
-
-  // Сбрасываем выделение фигуры при смене хода (PvP режим)
-  useEffect(() => {
-    if (mode === 'ai') return
-    setSelected(null)
-  }, [game.side, mode])
-
-  return (
-    <Shell
-      title="Шахматы"
-      onExit={mode ? () => { setMode(null); resetBoard() } : onExit}
-      onRestart={mode && !done ? resetBoard : onReplay}
-      meta={mode === 'ai' && level ? <span className="meta">{LEVELS.find((item) => item.id === level)?.title}</span> : undefined}
-    >
-      <p className="prompt chess-prompt" aria-live="polite">
-        {status}
-      </p>
-      {!mode ? (
-        <div className="chess-modes">
-          <button
-            type="button"
-            className="btn primary chess-mode"
-            onClick={() => {
-              resetBoard()
-              setMode('pvp')
-            }}
-          >
-            <span className="chess-mode-icon" aria-hidden="true">👥</span>
-            <span className="chess-mode-title">Вдвоём</span>
-            <span className="chess-mode-subtitle">Игра против друга</span>
-          </button>
-          <button
-            type="button"
-            className="btn chess-mode"
-            onClick={() => {
-              resetBoard()
-              setMode('ai')
-            }}
-          >
-            <span className="chess-mode-icon" aria-hidden="true">🤖</span>
-            <span className="chess-mode-title">Против компьютера</span>
-            <span className="chess-mode-subtitle">Выбери сложность</span>
-          </button>
-        </div>
-      ) : mode === 'ai' && !level ? (
-        <div className="chess-levels">
-          <p className="hint">Ты играешь белыми. Компьютер — чёрными.</p>
-          {LEVELS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={cx('btn chess-level', item.id === 'hard' && 'primary')}
-              onClick={() => {
-                resetBoard()
-                setLevel(item.id)
-              }}
-            >
-              <span className="chess-level-title">{item.title}</span>
-              <span className="chess-level-text">{item.text}</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <>
-          <ChessBoard
-            game={game}
-            selected={selected}
-            last={last}
-            targets={selected == null ? [] : moves.filter((move) => move.from === selected)}
-            onSquare={onSquare}
-          />
-          {pending && (
-            <div className="chess-promo">
-              {pending.map((move) => (
-                <button key={move.promo} type="button" className="chess-promo-btn" onClick={() => commit(move)}>
-                  <PieceIcon side={game.side} kind={move.promo ?? 'q'} />
-                </button>
-              ))}
-            </div>
-          )}
-          <ChessHistory history={history} />
-          {done && (
-            <Finish
-              age={age}
-              gameId="chess"
-              stars={stars}
-              detail={resultText(done.kind, done.winner, mode === 'pvp')}
-              onReplay={onReplay}
-              onExit={onExit}
-              next={next}
-            />
-          )}
-        </>
-      )}
-    </Shell>
-  )
-}
-
-function resultText(kind: 'mate' | 'stalemate' | 'material', winner: Side | 'draw', isPvp: boolean): string {
-  if (kind === 'mate') return isPvp ? (winner === 'w' ? 'Шах и мат. Победили белые.' : 'Шах и мат. Победили чёрные.') : (winner === 'w' ? 'Шах и мат. Ты победил.' : 'Шах и мат. Победил компьютер.')
-  if (kind === 'stalemate') return 'Пат. Ничья.'
-  return isPvp ? 'Ничья: фигур слишком мало, чтобы поставить мат.' : 'Ничья: фигур слишком мало, чтобы поставить мат.'
-}
-
-function squareNameHuman(index: number): string {
-  const file = 'abcdefgh'[index % 8]
-  const rank = Math.floor(index / 8) + 1
-  return `${file}${rank}`
-}
-
-function ChessBoard({
-  game,
-  selected,
-  last,
-  targets,
-  onSquare,
-}: {
-  game: Game
-  selected: number | null
-  last: { from: number; to: number } | null
-  targets: Move[]
-  onSquare: (index: number) => void
-}) {
-  const targetSet = new Set(targets.map((move) => move.to))
-  const captureSet = new Set(targets.filter((move) => move.capture).map((move) => move.to))
-  const nodes: ReactNode[] = []
-  for (let rank = 7; rank >= 0; rank -= 1) {
-    nodes.push(
-      <div key={`r${rank}`} className="chess-label">
-        {rank + 1}
-      </div>,
-    )
-    for (let file = 0; file < 8; file += 1) {
-      const index = rank * 8 + file
-      const piece = game.board[index]
-      const dark = (file + rank) % 2 === 0
-      const checked = piece?.kind === 'k' && piece.side === game.side && inCheck(game)
-      nodes.push(
-        <button
-          key={index}
-          type="button"
-          className={cx(
-            'chess-sq',
-            dark ? 'dark' : 'light',
-            selected === index && 'sel',
-            (last?.from === index || last?.to === index) && 'last',
-            checked && 'check',
-          )}
-          aria-label={piece ? `${PIECE[piece.kind]} ${piece.side === 'w' ? 'белых' : 'чёрных'}, ${squareName(index)}` : squareName(index)}
-          onClick={() => onSquare(index)}
-        >
-          {piece && <PieceIcon side={piece.side} kind={piece.kind} />}
-          {targetSet.has(index) && <i className={captureSet.has(index) ? 'chess-capture' : 'chess-dot'} />}
-        </button>,
-      )
+  function undo() {
+    if (!canUndo) return
+    clear()
+    setLog(log.slice(0,duo || ai?end:end-1))
+    setPage('play')
+  }
+  function help() {
+    const m = teachingMove(game)
+    if (!m) return
+    clear()
+    setHint(m)
+    select(m.from)
+  }
+  function back() {
+    if (pending.length && (page==='study'||page==='play')) {setPending([]);return}
+    if (page==='world') {onExit();return}
+    const parent:Partial<Record<Page,Page>> = {
+      mode:'world',level:'mode',side:'level',school:'mode',special:'school',
+      study:lesson<6?'school':'special',play:done?'result':'pause',pause:'play',
+      exit:'pause',restart:'pause',settings:origin,history:done?'result':'play',review:'history'
     }
+    setPage(parent[page]??'mode')
   }
-  nodes.push(<div key="corner" className="chess-label" />)
-  for (let file = 0; file < 8; file += 1) {
-    nodes.push(
-      <div key={`f${file}`} className="chess-label">
-        {'abcdefgh'[file]}
-      </div>,
-    )
+  function openSettings() {
+    setOrigin(page)
+    setPage('settings')
   }
-  return <div className="chess-board">{nodes}</div>
-}
-
-function ChessHistory({ history }: { history: HistoryMove[] }) {
-  const listRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const node = listRef.current
-    if (node) node.scrollTop = node.scrollHeight
-  }, [history])
-
-  if (history.length === 0) return null
-
-  return (
-    <div className="chess-history">
-      <h3 className="chess-history-title">Ходы</h3>
-      <div className="chess-sheet" ref={listRef}>
-        {history.map((record, index) => (
-          <div key={`${index}-${record.move.from}-${record.move.to}`} className={cx('chess-sheet-row', record.side)}>
-            <span className="chess-sheet-num">{index + 1}.</span>
-            <span className="chess-sheet-side">{record.side === 'w' ? 'Белые' : 'Чёрные'}</span>
-            <span className="chess-sheet-move">{formatMove(record)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function formatMove(record: HistoryMove): string {
-  const move = record.move
-  if (move.castle === 'K') return 'короткая рокировка'
-  if (move.castle === 'Q') return 'длинная рокировка'
-  const piece = PIECE[move.kind]
-  const from = squareNameHuman(move.from)
-  const to = squareNameHuman(move.to)
-  const became = move.promo ? ` и стала ${BECAME[move.promo]}` : ''
-  if (record.captured) return `${piece} ${from} ${ate(move.kind)} ${ACCUSATIVE[record.captured]} на ${to}${became}`
-  return `${piece} ${from}–${to}${became}`
-}
-
-const ACCUSATIVE: Record<Kind, string> = {
-  p: 'пешку',
-  n: 'коня',
-  b: 'слона',
-  r: 'ладью',
-  q: 'ферзя',
-  k: 'короля',
-}
-
-const BECAME: Record<Kind, string> = {
-  p: 'пешкой',
-  n: 'конём',
-  b: 'слоном',
-  r: 'ладьёй',
-  q: 'ферзём',
-  k: 'королём',
-}
-
-function ate(kind: Kind): string {
-  return kind === 'p' || kind === 'r' ? 'съела' : 'съел'
-}
-
-function PieceIcon({ side, kind }: { side: Side; kind: Kind }) {
-  const fill = side === 'w' ? '#fffaf3' : '#2c3148'
-  const ink = side === 'w' ? '#6a4632' : '#10141c'
-  const shape = { fill, stroke: ink, strokeWidth: 1.7, strokeLinejoin: 'round' as const }
-  return (
-    <svg viewBox="0 0 40 40" className="chess-icon" aria-hidden="true">
-      {kind === 'p' && (
-        <>
-          <circle cx="20" cy="13" r="5" {...shape} />
-          <path d="M13.5 33h13L24 22a6.5 6.5 0 0 0-8 0Z" {...shape} />
-        </>
-      )}
-      {kind === 'r' && <path d="M10 13h4.5V9H10Zm7.2 0h5.2V9h-5.2Zm7.3 0H30V9h-5.5ZM10 15h20v4H10Zm0 5h20v12H10Z" {...shape} />}
-      {kind === 'n' && <path d="M11 33h17l-2-7 5-4-3-6 4-5-6 2-2-4-4 5c-5 1-8 6-8 11 0 2-1 5-1 8Z" {...shape} />}
-      {kind === 'b' && (
-        <>
-          <circle cx="20" cy="8.5" r="2.5" {...shape} />
-          <path d="M20 12c5 2.2 8 7 8 12.2 0 2.2-1.6 3.6-3.6 4.4L26 33H14l1.6-4.4C13.6 27.8 12 26.4 12 24.2 12 19 15 14.2 20 12Z" {...shape} />
-          <path d="M20 16.5v7" stroke={ink} strokeWidth="1.7" />
-        </>
-      )}
-      {kind === 'q' && (
-        <>
-          <circle cx="9" cy="14" r="2.2" {...shape} />
-          <circle cx="16" cy="10" r="2.2" {...shape} />
-          <circle cx="24" cy="10" r="2.2" {...shape} />
-          <circle cx="31" cy="14" r="2.2" {...shape} />
-          <path d="M8 17 13 33h14l5-16-6 5-4-6-4 6Z" {...shape} />
-        </>
-      )}
-      {kind === 'k' && (
-        <>
-          <path d="M18 3h4v4h4v4h-4v4h-4v-4h-4V7h4Z" {...shape} />
-          <path d="M12 33h16l-2.2-9.2c3.2-1.8 5.2-4.6 5.2-8 0-1.2-3.4.6-6.2.6S17 14.4 14.8 15.8c-2.6 0-6.4-1.6-6.4-.8 0 3.4 2 6.2 5.2 8Z" {...shape} />
-        </>
-      )}
-    </svg>
-  )
+  const piece = (kind:Kind,s:Side='w')=><Piece world={world} kind={kind} side={s}/>
+  const hero = (mood:number)=><div className="r-hero"><Sun mood={mood}/></div>
+  const talk = (text:string,mood=1)=><Talk mood={mood} text={text} voice={prefs.voice && save.sound}/>
+  const box = (title:string,text='')=><div className="r-box"><b>{title}</b>{text}</div>
+  const action = (label:string,icon:SymbolName,click:()=>void,go=false,disabled=false)=>
+    <button className={'r-action'+(go?' go':'')} disabled={disabled} onClick={click}><Icon name={icon}/>{label}</button>
+  const item = (label:string,image:ReactNode,click:()=>void,sub='',ok=false)=>
+    <button key={label} className={'r-item'+(sub?'':' compact')} onClick={click}>
+      <span className="r-icon">{image}</span><span>{label}{sub && <small>{sub}</small>}</span>
+      <Icon name={ok?'check':'next'}/>
+    </button>
+  const board = (index=end)=>{
+    const turn = log[index]
+    const active = page==='play' || studying
+    return <Board world={world} game={turn.game} flip={!studying && side==='b'}
+      prefs={studying?{...prefs,moves:true,coords:true}:prefs} selected={active?selected:-1}
+      targets={active?moves.filter(m=>m.from===selected && (!studying || !task.to || m.to===square(task.to))):[]}
+      hint={active?hint:undefined} last={turn.move} before={log[index-1]?.game}
+      animate={active && animate} mate={index===end && done?.kind==='mate'} tap={tap}/>
+  }
+  const promotion = <div className="r-tools">{pending.map(m=><button key={m.promo} onClick={()=>commit(m)}>
+    {piece(m.promo!,game.side)}{names[m.promo!]}</button>)}</div>
+  let title:string = titles[page]
+  let body:ReactNode
+  const draw = done?.winner==='draw'
+  const result = draw?'Ничья!':duo?(done?.winner==='w'?'Победили белые!':'Победили чёрные!'):won?'Твоя победа!':'Лучик выиграл'
+  const reason = done?.kind==='stalemate'?'Пат. Ходов нет, но король не под шахом.':done?.kind==='material'?'Мат поставить нельзя. Недостаточно фигур.':'Шах и мат!'
+  switch(page) {
+    case 'world':
+      body=<>{talk('Привет! В каком королевстве сыграем?',0)}
+        {worlds.map((name,i)=><button key={name} className={'r-world theme'+i}
+          onClick={()=>{saveChess({...profile,world:i});setPage('mode')}}>
+          <span className="r-land"><Piece world={i} kind="k"/><Piece world={i} kind="n" side="b"/></span>
+          {name}<Icon name="next"/></button>)}</>
+      break
+    case 'mode':
+      body=<>{hero(0)}{box('С кем сыграем?','Можно начать с короткого урока.')}
+        {item('С Лучиком',piece('k','b'),()=>setPage('level'),'Против компьютера')}
+        {item('Вдвоём',<>{piece('k')}{piece('k','b')}</>,()=>start(true,'w'),'На одном экране')}
+        {item('Учимся играть',<Icon name="book"/>,()=>setPage('school'),'Правила и задания')}</>
+      break
+    case 'level':
+      body=<>{hero(2)}{box('Выбери уровень','Как мне играть сегодня?')}
+        {levels.map(([id,t,s,k])=>item(t,piece(k),()=>{setLevel(id);setPage('side')},s))}</>
+      break
+    case 'side':
+      body=<>{hero(1)}{box('За кого играешь?','Белые ходят первыми.')}
+        <div className="r-split">{(['w','b'] as const).map(s=>
+          <button key={s} aria-pressed={choice===s} onClick={()=>setChoice(s)}>{piece('k',s)}{colors[s]}</button>)}</div>
+        {action('Случайный цвет'+(choice==='random'?' ✓':''),'again',()=>setChoice('random'))}
+        {action('Начать партию','play',()=>start(false,choice==='random'?Math.random()<.5?'w':'b':choice),true)}</>
+      break
+    case 'school':
+    case 'special':
+      body=<>{talk(page==='school'?'Давай знакомиться с фигурами! Выбери урок.':'Разберём шесть шахматных ситуаций.')}
+        {lessons.map((l,i)=>(i<6)===(page==='school') && item(l.title,piece(l.pieces[l.from]),()=>study(i),'',profile.lessons.includes(i)))}
+        {page==='school' && action('Особые ходы','book',()=>setPage('special'))}</>
+      break
+    case 'study':
+      title=task.title
+      body=<>{talk(solved?task.success??'Отлично! Ход сделан правильно.':pending.length?'Выбери новую фигуру для пешки.':notice||task.tip,solved?7:notice?6:1)}
+        {board()}
+        {pending.length?promotion:solved?<>{action('Повторить','again',()=>study(lesson))}
+          {action(lesson===11?'К урокам':'Следующий урок','next',()=>lesson===11?setPage('school'):study(lesson+1),true)}</>:
+          <>{box(task.to?'Цель — '+task.to:'Сделай ход',lesson===9?'Спаси короля от шаха.':'Выбери подсвеченную клетку.')}
+          {action('К урокам','book',back)}</>}</>
+      break
+    case 'play': {
+      const check = inCheck(game)
+      const targets = moves.filter(m=>m.from===selected)
+      const special = targets.find(m=>m.ep || m.castle || m.promo)
+      const status = duo?'Ход '+(game.side==='w'?'белых':'чёрных'):ai?'Лучик думает…':'Твой ход!'
+      const text = done?reason:pending.length?'Выбери, кем станет пешка.':hint?
+        explain(game,hint) :
+        notice || (check?ai?'Шах! Теперь мне нужно защитить короля.':'Шах! Защити короля.':special?.castle?'Для рокировки выбери '+squareName(special.to)+'. Ладья встанет рядом.':
+        special?.ep?'Взятие на проходе доступно только сейчас.':special?.promo?'На последнем ряду пешка станет другой фигурой.':
+        last?.castle?'Рокировка! Король и ладья сделали общий ход.':last?.ep?'Взятие на проходе!':last?.promo?'Пешка превратилась!':
+        duo?status:ai?'Обдумываю свой ход…':'Ты играешь '+(side==='w'?'белыми.':'чёрными.')+' Выбери фигуру.')
+      body=<>{talk(text,done?won?7:6:hint?3:notice?6:check?4:ai?2:last?.capture?5:1)}
+        {board()}
+        <div className="r-status">{piece('k',game.side)}{done?result:status}<small>{duo?'Вдвоём':levels.find(l=>l[0]===level)?.[1]}</small></div>
+        {pending.length?promotion:done?action('Итоги партии','cup',()=>setPage('result'),true):
+          <div className="r-tools">{action('Помощь','hint',help,false,ai)}
+          {action('Отмена','again',undo,false,!canUndo)}
+          {action('Ходы','book',()=>setPage('history'))}
+          {action('Пауза','pause',()=>setPage('pause'))}</div>}</>
+      break
+    }
+    case 'history':
+      body=<>{talk(end?'Выбери ход, чтобы увидеть позицию на доске.':'Здесь появятся ходы партии.',2)}
+        <div className="r-log" ref={scroll}>
+          {log.map(({move:m},i)=>m && <button key={i} onClick={()=>{setReview(i);setPage('review')}}>
+            {Math.ceil(i/2)}. {piece(m.kind,log[i-1].game.side)}{colors[log[i-1].game.side]} <span>{notation(m)}</span></button>)}</div>
+        {!done && action('Отменить ход','again',undo,false,!canUndo)}
+        {action(done?'К итогам':'К доске','play',back,true)}</>
+      break
+    case 'review':
+      body=<>{box(review?'Ход '+review:'Начало партии',review?notation(log[review].move!):'')}{board(review)}
+        <div className="r-split">{action('Назад','back',()=>setReview(review-1),false,!review)}
+        {action('Вперёд','next',()=>setReview(review+1),false,review===end)}</div>
+        {action('История ходов','book',back,true)}</>
+      break
+    case 'settings': {
+      const toggle = (label:string,value:boolean,click:()=>void)=><button key={label} role="switch" aria-checked={value}
+        className="r-item compact" onClick={click}>{label}<i/></button>
+      body=<>{talk('Выбери, что поможет тебе во время партии.')}
+        {!save.sound && toggle('Звук приложения',false,toggleSound)}
+        {(Object.keys(settings) as (keyof Preferences)[]).map(k=>toggle(settings[k],prefs[k],()=>{
+          saveChess({...profile,prefs:{...prefs,[k]:!prefs[k]}})
+        }))}
+        {action('Готово','check',back,true)}</>
+      break
+    }
+    case 'pause':
+    case 'exit':
+    case 'restart':
+      body=<><div className="r-under" inert>{board()}</div><div className="r-modal">
+        {hero(page==='pause'?0:2)}
+        {page==='pause'?<>{box('Пауза',game.side==='w'?'Ход белых':'Ход чёрных')}
+          {action('Продолжить','play',back,true)}{action('Настройки','gear',openSettings)}
+          {action('Начать заново','again',()=>setPage('restart'))}{action('Выйти в меню','home',()=>setPage('exit'))}</>:
+          <>{box(page==='exit'?'Выйти из игры?':'Начать заново?','Текущая партия не сохранится.')}
+          {action('Вернуться к партии','play',()=>setPage('play'),true)}
+          {page==='exit'?action('Выйти в меню','home',()=>setPage('world')):action('Начать заново','again',()=>start(duo,side))}</>}
+      </div></>
+      break
+    case 'result':
+      title=draw?'Ничья':duo?'Игра вдвоём':won?'Победа!':'Конец партии'
+      body=<>{hero(draw?5:won?7:6)}
+        {box(result,reason+(draw?'':won?' Отличная партия!':' Давай попробуем ещё!'))}
+        <div className="r-medal">{won?<><Icon name="star"/><Icon name="cup"/><Icon name="star"/></>:<>{piece('k')}{piece('k','b')}</>}</div>
+        {action(duo?'Поменяться цветами':'Сыграть ещё','again',()=>start(duo,duo?side==='w'?'b':'w':side),true)}
+        {action('Посмотреть ходы','book',()=>setPage('history'))}
+        {action('В меню','home',()=>setPage('world'))}</>
+      break
+  }
+  return <div ref={root} className={'rc theme'+world+(prefs.motion?'':' still')} data-page={page}>
+    <article>
+      <header><button aria-label="Назад" onClick={back}><Icon name="back"/></button>
+        <span>{title}</span>
+        {page==='settings'?<button aria-label="Готово" onClick={back}><Icon name="check"/></button>:
+          <button aria-label="Настройки" onClick={openSettings}><Icon name="gear"/></button>}
+      </header>
+      <div className="r-sub">{worlds[world]} королевство</div>
+      <div className="r-stack">{body}</div>
+    </article>
+  </div>
 }

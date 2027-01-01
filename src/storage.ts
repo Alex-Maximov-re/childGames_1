@@ -1,3 +1,4 @@
+import { chessProfile } from './games/chessProfile'
 import { profiles } from './games/checkers'
 import { cleanSea, type SeaData } from './games/sea'
 import { cleanXO, type XOData } from './games/xo'
@@ -22,6 +23,7 @@ export function setStorageScope(platform: Platform): void {
 }
 
 export type SaveData = {
+  chess: ReturnType<typeof chessProfile>
   checkers: ReturnType<typeof profiles>
   sea: Record<"y79"|"y10",SeaData>
   xo: XOData
@@ -36,7 +38,7 @@ export type SaveData = {
 }
 
 function emptySave(): SaveData {
-  return { checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), favorites: [], recent: null, sound: true, age: null, stars: {} }
+  return { chess:chessProfile(), checkers:profiles(), sea: {y79:cleanSea(),y10:cleanSea()}, xo: cleanXO(), series: cleanSeries(), echo: cleanEcho(), memory: cleanMemory(), favorites: [], recent: null, sound: true, age: null, stars: {} }
 }
 
 function isAge(value: unknown): value is AgeId {
@@ -78,6 +80,7 @@ export function loadSave(): SaveData {
     const keys = games.map(game => progressKey(game.age, game.id))
     const favorites = Array.isArray(parsed.favorites) ? new Set(parsed.favorites) : new Set()
     return {
+      chess: chessProfile(parsed.chess),
       checkers: profiles(parsed.checkers),
       sea: {y79:cleanSea(parsed.sea?.y79),y10:cleanSea(parsed.sea?.y10)},
       xo: cleanXO(parsed.xo),

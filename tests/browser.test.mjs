@@ -515,8 +515,99 @@ async function exerciseCheckers(){
   }catch(e){window.parent.document.body.dataset.result=e.message}
 }
 
-for (const exercise of [exerciseCheckers,exerciseMenu,exercisePictures,exerciseXO,exerciseSea]) test(exercise === exerciseMenu
+async function exerciseChess(){
+  const wait=(ms=125)=>new Promise(resolve=>setTimeout(resolve,ms))
+  const get=s=>document.querySelector(s)
+  const check=(v,m)=>{if(!v)throw Error(m)}
+  const data=()=>JSON.parse(localStorage.getItem('luchik-web-v2'))
+  const click=async selector=>{
+    const b=typeof selector==='string'?get(selector):selector
+    check(b&&!b.disabled,'Missing '+selector)
+    b.click()
+    await wait()
+    check(!get('.rc')||get('.rc').scrollWidth<=innerWidth,'Overflow '+selector)
+  }
+  const text=t=>click([...document.querySelectorAll('.rc button')].find(x=>x.textContent.trim().startsWith(t))??'Missing-'+t.replaceAll(' ','-'))
+  const cell=s=>click('[data-square="'+s+'"]')
+  const back=()=>click('.rc header button')
+  try {
+    await wait(300)
+    await click('.ages button:nth-child(7)')
+    await click('.cover:has(.heart[aria-label^="Шахматы"]) button')
+    for(let i=0;i<35&&!get('.rc');i++)await wait()
+    for(let i=0;i<4;i++){
+      await click('.r-world.theme'+i)
+      check(data().chess.world===i,'World '+i)
+      if(i<3)await back()
+    }
+    await text('Учимся')
+    await text('Пешка')
+    for (const to of ['e3','d6','e5','e6','d5','c3']) {
+      if(to==='e6')check(document.querySelectorAll('.point').length===8,'Knight moves')
+      await cell(to)
+      await text('Следующий')
+    }
+    await cell('g1')
+    check(get('[data-square=f1] .royal'),'Castle')
+    await text('Следующий')
+    await cell('d6')
+    check(!get('[data-square=d5] .figure'),'En passant')
+    await text('Следующий')
+    await cell('b8')
+    check(document.querySelectorAll('.r-tools button').length===4,'Promotion picker')
+    await text('Конь')
+    check(get('[data-square=b8][aria-label^=Конь]') && data().chess.lessons.includes(8),'Promote')
+    await text('Следующий')
+    await cell('f1')
+    await cell('f2')
+    await text('Следующий')
+    await cell('g7')
+    check(get('.mate'),'Lesson mate')
+    await text('Следующий')
+    await cell('g6')
+    check(!get('.check') && data().chess.lessons.length===12,'Stalemate and lesson progress')
+    await back()
+    await back()
+    await back()
+    await text('Вдвоём')
+    await cell('e2')
+    await cell('e4')
+    await text('Отмена')
+    check(get('[data-square=e2] .royal'),'Undo')
+    for(const s of ['f2','f3','e7','e5','g2','g4','d8','h4'])await cell(s)
+    check(get('.mate'),'Mate')
+    await wait(1600)
+    check(data().stars['y10:chess']===3,'Reward')
+    await text('Посмотреть')
+    await click('.r-log button')
+    check(get('[data-square=f3] .royal'),'Review')
+    await back()
+    await back()
+    await text('В меню')
+    await text('Ледяное')
+    await text('С Лучиком')
+    await text('Лёгкий')
+    await text('Чёрные')
+    await text('Начать партию')
+    await text('Пауза')
+    await wait(900)
+    check(!get('.recent'),'Paused AI')
+    await text('Настройки')
+    await text('Опасные')
+    await text('Готово')
+    await text('Продолжить')
+    await wait(1000)
+    check(get('.rsq').dataset.square==='h1'&&get('.recent'),'Black side AI')
+    await text('Помощь')
+    check(get('.suggest')&&data().chess.prefs.danger,'Hint')
+    await wait(700)
+    window.parent.document.body.dataset.result='passed'
+  }catch(e){window.parent.document.body.dataset.result=e.message}
+}
+
+for (const exercise of [exerciseChess,exerciseCheckers,exerciseMenu,exercisePictures,exerciseXO,exerciseSea]) test(exercise === exerciseMenu
   ? 'mobile menu, favorites, game return, rewards and parent gate'
+  : exercise === exerciseChess ? 'chess worlds, lessons, mate, history, paused AI and hints'
   : exercise === exerciseCheckers ? 'checkers lessons, chain, promotion, rotation, draw, save and AI'
   : exercise === exerciseSea ? 'sea placement, privacy, lessons, saved battle and victory'
   : exercise === exerciseXO ? 'tic tac toe on four fields, all modes and progress'
@@ -550,6 +641,7 @@ for (const exercise of [exerciseCheckers,exerciseMenu,exercisePictures,exerciseX
     '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
     '--user-data-dir=' + profile, '--window-size=390,844', '--hide-scrollbars',
     '--virtual-time-budget=62000', '--dump-dom',
+    ...(exercise === exerciseChess && process.env.CHESS_SCREENSHOT ? ['--screenshot=' + process.env.CHESS_SCREENSHOT] : []),
     ...(exercise === exerciseCheckers && process.env.CK_SCREENSHOT ? ['--screenshot=' + process.env.CK_SCREENSHOT] : []),
     ...(exercise === exerciseSea && process.env.SEA_SCREENSHOT ? ['--screenshot=' + process.env.SEA_SCREENSHOT] : []),
     ...(exercise === exerciseXO && process.env.XO_SCREENSHOT ? ['--screenshot=' + process.env.XO_SCREENSHOT] : []),

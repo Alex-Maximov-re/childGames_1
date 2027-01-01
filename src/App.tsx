@@ -130,7 +130,7 @@ export function App() {
     )
   }
 
-  const fullScreen = ['memory', 'echo', 'odd', 'sequence', 'puzzle', 'tictactoe', 'ships', 'checkers'].includes(screen.id)
+  const fullScreen = ['memory', 'echo', 'odd', 'sequence', 'puzzle', 'tictactoe', 'ships', 'checkers', 'chess'].includes(screen.id)
   return (
     <>
       <div className="bg-blobs" aria-hidden="true"><span /><span /><span /></div>

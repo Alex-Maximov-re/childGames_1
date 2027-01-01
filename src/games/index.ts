@@ -14,7 +14,6 @@ import { GuessGame } from './GuessGame'
 import { ShadowGame } from './ShadowGame'
 import { TicTacToeGame } from './TicTacToeGame'
 import { SeaGame } from './SeaGame'
-import { ChessGame } from './ChessGame'
 import { WipeGame } from './WipeGame'
 import { RunGame } from './RunGame'
 import { Match3Game } from './Match3Game'
@@ -42,7 +41,7 @@ export const gameViews: Record<GameId, ComponentType<GameProps>> = {
   tictactoe: TicTacToeGame,
   ships: SeaGame,
   checkers: lazy(async () => ({default: (await import('./CheckersGame')).CheckersGame})),
-  chess: ChessGame,
+  chess: lazy(async () => ({default: (await import('./ChessGame')).ChessGame})),
   wipe: WipeGame,
   run: RunGame,
   echo: EchoGame,
